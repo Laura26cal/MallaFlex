@@ -12,8 +12,14 @@
         <div class="card">
             <h3>Iniciar sesión</h3>
 
+            <div class="alerta ok" th:if="${param.verificado != null}">Correo verificado correctamente. Ya puedes iniciar sesión.</div>
             <div class="alerta ok" th:if="${param.registrado != null}">Cuenta creada. Ya puedes iniciar sesión.</div>
-            <div class="alerta error" th:if="${error}" th:text="${error}">Error</div>
+            <div class="alerta error" th:if="${error}">
+                <span th:text="${error}">Error</span>
+                <span th:if="${correoPendiente != null}">
+                    <a th:href="@{/verificar-correo(correo=${correoPendiente})}">Verificar correo ahora</a>
+                </span>
+            </div>
 
             <form class="form-columna" th:action="@{/login}" method="post">
                 <div class="campo">
