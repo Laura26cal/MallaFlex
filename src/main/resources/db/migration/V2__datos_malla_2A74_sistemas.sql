@@ -194,7 +194,48 @@ INSERT OR IGNORE INTO prerrequisito (materia_codigo, requisito_codigo) VALUES
   ('2025972', '2016696'),
   ('2025960', '2016696');
 
+
+-- Optativas
+INSERT OR IGNORE INTO materia (codigo, nombre, creditos) VALUES
+  ('2016377', 'Cálculo diferencial en una variable', 4),
+  ('2015556', 'Cálculo integral en una variable', 4),
+  ('2015555', 'Álgebra lineal básica', 4),
+  ('2015178', 'Probabilidad', 4),
+  ('2015162', 'Cálculo vectorial', 4),
+  ('2015184', 'Teoría de grafos', 4),
+  ('2026555', 'Álgebra abstracta computacional', 4),
+  ('2015150', 'Análisis numérico', 4),
+  ('2025986', 'Ingeniería económica y análisis de riesgo', 3),
+  ('2016047', 'Modelos económicos computacionales', 3),
+  ('2016028', 'Diseño, gestión y evaluación de proyectos', 4),
+  ('2016498', 'Electrónica digital I', 4),
+  ('2016492', 'Comunicaciones', 3),
+  ('2026441', 'Información, codificación y criptografía', 4),
+  ('2016053', 'Sistemas de información gerencial', 4),
+  ('2015177', 'Modelos matemáticos', 4),
+  ('2015173', 'Introducción a la optimización', 4),
+  ('2025974', 'Trabajo de grado - Trabajo investigativo', 6),
+  ('2025973', 'Trabajo de grado - Práctica de extensión', 6),
+  ('2016843', 'Trabajo de grado - Asignaturas de posgrado', 6);
+
 INSERT OR IGNORE INTO materia_opcion (materia_codigo, opcion_codigo) VALUES
+  ('1000004', '2016377'),
+  ('1000005', '2015556'),
+  ('1000003', '2015555'),
+  ('1000013', '2015178'),
+  ('1000006', '2015162'),
+  ('2025963', '2015184'),
+  ('2025964', '2026555'),
+  ('2015970', '2015150'),
+  ('2015703', '2025986'),
+  ('2015703', '2016047'),
+  ('2015702', '2016028'),
+  ('2016698', '2016498'),
+  ('2025994', '2016492'),
+  ('2025972', '2026441'),
+  ('2025982', '2016053'),
+  ('2025970', '2015177'),
+  ('2025971', '2015173'),
   ('TRABAJO-GRADO', '2025974'),
   ('TRABAJO-GRADO', '2025973'),
   ('TRABAJO-GRADO', '2016843');
