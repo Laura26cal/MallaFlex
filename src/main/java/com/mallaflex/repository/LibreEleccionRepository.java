@@ -1,11 +1,12 @@
 package com.mallaflex.repository;
 
-import com.mallaflex.entity.LibreEleccion;
+import java.util.List;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
+import com.mallaflex.entity.LibreEleccion;
 
 @Repository
 public class LibreEleccionRepository {
@@ -42,5 +43,24 @@ public class LibreEleccionRepository {
                 libreEleccion.nota(),
                 libreEleccion.estado()
         );
+    }
+
+    public boolean update(LibreEleccion le) {
+        String sql = "UPDATE libre_eleccion SET nombre = ?, creditos = ?, numero_matricula = ?, "
+                + "nota = ?, estado = ? WHERE id = ? AND usuario_id = ?";
+        return jdbcTemplate.update(sql,
+                le.nombre(),
+                le.creditos(),
+                le.numeroMatricula(),
+                le.nota(),
+                le.estado(),
+                le.id(),
+                le.usuarioId()
+        ) > 0;
+    }
+
+    public boolean delete(Long id, Long usuarioId) {
+        String sql = "DELETE FROM libre_eleccion WHERE id = ? AND usuario_id = ?";
+        return jdbcTemplate.update(sql, id, usuarioId) > 0;
     }
 }

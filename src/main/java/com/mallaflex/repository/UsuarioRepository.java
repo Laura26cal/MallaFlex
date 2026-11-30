@@ -1,12 +1,13 @@
 package com.mallaflex.repository;
 
-import com.mallaflex.entity.Usuario;
+import java.util.List;
+import java.util.Optional;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
-import java.util.Optional;
+import com.mallaflex.entity.Usuario;
 
 @Repository
 public class UsuarioRepository {
@@ -42,4 +43,27 @@ public class UsuarioRepository {
                 usuario.carreraCodigo()
         );
     }
+
+    public Optional<Usuario> findById(Long id) {
+    String sql = "SELECT id, nombre, correo, password, rol, carrera_codigo FROM usuario WHERE id = ?";
+    return jdbcTemplate.query(sql, rowMapper, id).stream().findFirst();
+}
+
+    public boolean updateCarrera(Long usuarioId, String carreraCodigo) {
+        String sql = "UPDATE usuario SET carrera_codigo = ? WHERE id = ?";
+        return jdbcTemplate.update(sql, carreraCodigo, usuarioId) > 0;
+    }
+
+    public long count() {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM usuario", Long.class);
+    }
+
+    public long countByRol(String rol) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM usuario WHERE rol = ?", Long.class, rol);
+    }
+
+    public long countByCarrera(String carreraCodigo) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM usuario WHERE carrera_codigo = ?", Long.class, carreraCodigo);
+}
 }

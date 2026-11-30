@@ -1,11 +1,12 @@
 package com.mallaflex.repository;
 
-import com.mallaflex.entity.HistoriaAcademica;
+import java.util.List;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
+import com.mallaflex.entity.HistoriaAcademica;
 
 @Repository
 public class HistoriaAcademicaRepository {
@@ -64,4 +65,30 @@ public class HistoriaAcademicaRepository {
         return !jdbcTemplate.query(sql, (rs, rowNum) -> 1, materiaCodigo).isEmpty();
     }
 
+    public boolean existsAprobada(Long usuarioId, String materiaCodigo) {
+        String sql = "SELECT EXISTS (SELECT 1 FROM historia_academica WHERE usuario_id = ? AND materia_codigo = ? AND estado = 'APROBADA')";
+        Boolean resultado = jdbcTemplate.queryForObject(sql, Boolean.class, usuarioId, materiaCodigo);
+        return Boolean.TRUE.equals(resultado);
+    }
+
+    // CONSULTAS ESTADISTICAS
+    public int countMateriasAprobadas(Long usuarioId) {
+        String sql = "SELECT COUNT(DISTINCT materia_codigo) FROM historia_academica WHERE usuario_id = ? AND estado = 'APROBADA'";
+        return jdbcTemplate.queryForObject(sql, Integer.class, usuarioId);
+    }
+
+    public int countMateriasPorEstado(Long usuarioId, String estado) {
+        String sql = "SELECT COUNT(DISTINCT materia_codigo) FROM historia_academica WHERE usuario_id = ? AND estado = ?";
+        return jdbcTemplate.queryForObject(sql, Integer.class, usuarioId, estado);
+    }
+
+    public int countIntentos(Long usuarioId) {
+        String sql = "SELECT COUNT(*) FROM historia_academica WHERE usuario_id = ?";
+        return jdbcTemplate.queryForObject(sql, Integer.class, usuarioId);
+    }
+
+    public Double calcularPromedio(Long usuarioId) {
+        String sql = "SELECT AVG(nota) FROM historia_academica WHERE usuario_id = ? AND nota IS NOT NULL";
+        return jdbcTemplate.queryForObject(sql, Double.class, usuarioId);
+    }
 }

@@ -1,12 +1,13 @@
 package com.mallaflex.repository;
 
-import com.mallaflex.entity.Materia;
+import java.util.List;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import com.mallaflex.entity.Materia;
 
 @Repository
 public class MateriaOpcionRepository {
@@ -47,4 +48,14 @@ public class MateriaOpcionRepository {
         }
     }
 
+   
+    public List<Materia> findMateriasByOpcion(String opcionCodigo) {
+        String sql = """
+            SELECT m.codigo, m.nombre, m.creditos
+            FROM materia_opcion mo
+            JOIN materia m ON mo.materia_codigo = m.codigo
+            WHERE mo.opcion_codigo = ?
+        """;
+        return jdbcTemplate.query(sql, materiaRowMapper, opcionCodigo);
+    }
 }

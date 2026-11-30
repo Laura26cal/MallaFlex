@@ -87,5 +87,6 @@ public class MallaRepository {
         return jdbcTemplate.update(sql, tipologia, semestreSugerido, requiereMallaCompleta ? 1 : 0, carreraCodigo, materiaCodigo) > 0;
     }
 
+    
 
 }
