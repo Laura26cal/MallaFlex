@@ -121,6 +121,7 @@ CREATE INDEX IF NOT EXISTS idx_historia_materia
 CREATE TABLE IF NOT EXISTS nivelacion_requerida (
   usuario_id      INTEGER NOT NULL,
   materia_codigo  TEXT NOT NULL,
+  estado          TEXT NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE', 'CUMPLIDA')),
   PRIMARY KEY (usuario_id, materia_codigo),
   FOREIGN KEY (usuario_id)     REFERENCES usuario (id) ON DELETE CASCADE,
   FOREIGN KEY (materia_codigo) REFERENCES materia (codigo) ON DELETE CASCADE

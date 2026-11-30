@@ -1,3 +1,4 @@
+
 INSERT OR IGNORE INTO carrera (codigo, nombre, plan, creditos_totales, num_semestres, creditos_libre_eleccion)
 VALUES ('2A74', 'Ingeniería de Sistemas y Computación', '2A74', 165, 10, 33);
 
@@ -197,3 +198,7 @@ INSERT OR IGNORE INTO materia_opcion (materia_codigo, opcion_codigo) VALUES
   ('TRABAJO-GRADO', '2025974'),
   ('TRABAJO-GRADO', '2025973'),
   ('TRABAJO-GRADO', '2016843');
+
+INSERT OR IGNORE INTO usuario (id, nombre, correo, password, rol, carrera_codigo) VALUES 
+(2, 'Administrador MallaFlex', 'admin@mallaflex.com','pbkdf2$120000$aKMWjDmJWQDxRINAfZz1sA==$7PRCCyO4Yp8yqbjvn7lp1QQfWZBTbnouuCp4hTn4RbE=','ADMIN', NULL),
+(3, 'Estudiante de Prueba', 'estudiante@mallaflex.com', 'pbkdf2$120000$r7LANX2CDiKorqyYui0Q6g==$JER3SsESRSw3VXzuD8Twj5F7JfcMK1tZR9mqR0zaUic=', 'ESTUDIANTE', '2A74');
