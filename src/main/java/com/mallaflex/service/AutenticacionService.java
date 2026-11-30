@@ -14,7 +14,7 @@ import com.mallaflex.entity.Usuario;
 import com.mallaflex.exception.ReglaNegocioException;
 import com.mallaflex.repository.UsuarioRepository;
 
-@Service 
+@Service
 public class AutenticacionService {
     private static final String MENSAJE_CREDENCIALES = "Correo o contraseña incorrectos";
 
@@ -31,8 +31,8 @@ public class AutenticacionService {
     }
 
     /**
-     * @return 
-     * @throws ReglaNegocioException
+     * @return Usuario autenticado sin contraseña expuesta
+     * @throws ReglaNegocioException si las credenciales son inválidas o el correo no está verificado
      */
     public Usuario iniciarSesion(String correo, String password) {
         if (correo == null || correo.isBlank() || password == null || password.isEmpty()) {
@@ -49,8 +49,13 @@ public class AutenticacionService {
         if (!verificar(password, usuario.password())) {
             throw new ReglaNegocioException(MENSAJE_CREDENCIALES);
         }
+
+        if (!usuario.correoVerificado()) {
+            throw new ReglaNegocioException("Debes verificar tu correo electrónico antes de iniciar sesión.");
+        }
+
         return new Usuario(usuario.id(), usuario.nombre(), usuario.correo(),
-                           null, usuario.rol(), usuario.carreraCodigo());
+                           null, usuario.rol(), usuario.carreraCodigo(), true);
     }
 
     public static String hashear(String password) {

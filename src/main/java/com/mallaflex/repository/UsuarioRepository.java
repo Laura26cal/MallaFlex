@@ -24,30 +24,40 @@ public class UsuarioRepository {
             rs.getString("correo"),
             rs.getString("password"),
             rs.getString("rol"),
-            rs.getString("carrera_codigo")
+            rs.getString("carrera_codigo"),
+            rs.getInt("correo_verificado") == 1
     );
 
     public Optional<Usuario> findByCorreo(String correo) {
-        String sql = "SELECT id, nombre, correo, password, rol, carrera_codigo FROM usuario WHERE correo = ?";
+        String sql = "SELECT id, nombre, correo, password, rol, carrera_codigo, correo_verificado FROM usuario WHERE correo = ?";
         List<Usuario> resultados = jdbcTemplate.query(sql, rowMapper, correo);
         return resultados.stream().findFirst();
     }
 
-    public void save(Usuario usuario) {
-        String sql = "INSERT INTO usuario (nombre, correo, password, rol, carrera_codigo) VALUES (?, ?, ?, ?, ?)";
-        jdbcTemplate.update(sql,
-                usuario.nombre(),
-                usuario.correo(),
-                usuario.password(),
-                usuario.rol(),
-                usuario.carreraCodigo()
+    public Long save(Usuario usuario) {
+        String sql = """
+            INSERT INTO usuario
+            (nombre, correo, password, rol, carrera_codigo, correo_verificado)
+            VALUES (?, ?, ?, ?, ?, ?)
+            RETURNING id
+            """;
+
+        return jdbcTemplate.queryForObject(
+            sql,
+            Long.class,
+            usuario.nombre(),
+            usuario.correo(),
+            usuario.password(),
+            usuario.rol(),
+            usuario.carreraCodigo(),
+            usuario.correoVerificado() ? 1 : 0
         );
     }
 
     public Optional<Usuario> findById(Long id) {
-    String sql = "SELECT id, nombre, correo, password, rol, carrera_codigo FROM usuario WHERE id = ?";
-    return jdbcTemplate.query(sql, rowMapper, id).stream().findFirst();
-}
+        String sql = "SELECT id, nombre, correo, password, rol, carrera_codigo, correo_verificado FROM usuario WHERE id = ?";
+        return jdbcTemplate.query(sql, rowMapper, id).stream().findFirst();
+    }
 
     public boolean updateCarrera(Long usuarioId, String carreraCodigo) {
         String sql = "UPDATE usuario SET carrera_codigo = ? WHERE id = ?";
@@ -65,5 +75,22 @@ public class UsuarioRepository {
     public long countByCarrera(String carreraCodigo) {
         return jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM usuario WHERE carrera_codigo = ?", Long.class, carreraCodigo);
-}
+    }
+
+    public boolean marcarCorreoVerificado(Long usuarioId) {
+        String sql = "UPDATE usuario SET correo_verificado = 1 WHERE id = ?";
+        return jdbcTemplate.update(sql, usuarioId) > 0;
+    }
+
+    public boolean estaCorreoVerificado(Long usuarioId) {
+        String sql = "SELECT correo_verificado FROM usuario WHERE id = ?";
+
+        Integer verificado = jdbcTemplate.queryForObject(
+            sql,
+            Integer.class,
+            usuarioId
+        );
+
+        return Integer.valueOf(1).equals(verificado);
+    }
 }

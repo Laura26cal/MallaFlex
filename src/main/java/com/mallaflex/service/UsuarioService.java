@@ -8,19 +8,23 @@ import com.mallaflex.exception.RecursoNoEncontradoException;
 import com.mallaflex.exception.ReglaNegocioException;
 import com.mallaflex.repository.CarreraRepository;
 import com.mallaflex.repository.UsuarioRepository;
-@Service 
-@Transactional 
+
+@Service
+@Transactional
 public class UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final CarreraRepository carreraRepository;
     private final AutenticacionService autenticacionService;
+    private final VerificacionCorreoService verificacionCorreoService;
 
     public UsuarioService(UsuarioRepository usuarioRepository,
                           CarreraRepository carreraRepository,
-                          AutenticacionService autenticacionService) {
+                          AutenticacionService autenticacionService,
+                          VerificacionCorreoService verificacionCorreoService) {
         this.usuarioRepository = usuarioRepository;
         this.carreraRepository = carreraRepository;
         this.autenticacionService = autenticacionService;
+        this.verificacionCorreoService = verificacionCorreoService;
     }
 
     @Transactional(readOnly = true)
@@ -28,6 +32,7 @@ public class UsuarioService {
         return autenticacionService.iniciarSesion(correo, password);
     }
 
+    @Transactional(noRollbackFor = ReglaNegocioException.class)
     public void registrar(Usuario usuario) {
         Usuario limpio = validarDatosRegistro(usuario);
 
@@ -47,10 +52,29 @@ public class UsuarioService {
                 limpio.correo(),
                 passwordHash,
                 limpio.rol(),
-                limpio.carreraCodigo()
+                limpio.carreraCodigo(),
+                false
         );
 
-        usuarioRepository.save(paraGuardar);
+        Long usuarioId = usuarioRepository.save(paraGuardar);
+        verificacionCorreoService.generarYEnviar(usuarioId, limpio.correo());
+    }
+
+    @Transactional(noRollbackFor = ReglaNegocioException.class)
+    public void reenviarCodigoVerificacion(String correo) {
+        if (esVacio(correo)) {
+            throw new ReglaNegocioException("El correo es obligatorio para reenviar el código.");
+        }
+
+        String correoLimpio = correo.trim();
+        Usuario usuario = usuarioRepository.findByCorreo(correoLimpio)
+                .orElseThrow(() -> new ReglaNegocioException("No se encontró una cuenta asociada a ese correo."));
+
+        if (usuario.correoVerificado()) {
+            throw new ReglaNegocioException("Este correo ya se encuentra verificado. Puedes iniciar sesión.");
+        }
+
+        verificacionCorreoService.generarYEnviar(usuario.id(), usuario.correo());
     }
 
     private Usuario validarDatosRegistro(Usuario u) {
