@@ -36,20 +36,24 @@ public class EstadosMallaService {
         MallaCarrera malla = catalogo.obtenerMalla(carreraCodigo);   // valida la carrera
         Map<String, String> estadoHistoria = estadoPorMateria(usuarioId);
 
+        Map<String, MateriaDetalle> materias = new LinkedHashMap<>();
+        for (MallaSemestre semestre : malla.semestres()) {
+            for (MateriaDetalle m : semestre.materias()) {
+                materias.put(m.codigo(), m);
+            }
+        }
+
         Set<String> aprobadas = aprobadas(estadoHistoria);
 
         Map<String, String> resultado = new LinkedHashMap<>();
-        for (MallaSemestre semestre : malla.semestres()) {
-            for (MateriaDetalle m : semestre.materias()) {
-                String estado = estadoHistoria.get(m.codigo());
-                if (aprobadas.contains(m.codigo())) {
-                    estado = "APROBADA";
-                } else if (estado == null) {
-                    estado = aprobadas.containsAll(m.prerrequisitos())
-                        ? "DESBLOQUEADA" : "BLOQUEADA";
-                }
-                resultado.put(m.codigo(), estado);
+        for (MateriaDetalle m : materias.values()) {
+            String estado = estadoHistoria.get(m.codigo());
+            if (aprobadas.contains(m.codigo())) {
+                estado = "APROBADA";
+            } else if (estado == null) {
+                estado = puedeCursarse(m, materias, aprobadas) ? "DESBLOQUEADA" : "BLOQUEADA";
             }
+            resultado.put(m.codigo(), estado);
         }
         return resultado;
     }
@@ -66,6 +70,22 @@ public class EstadosMallaService {
             }
         }
         return aprobadas;
+    }
+
+    private boolean puedeCursarse(MateriaDetalle m, Map<String, MateriaDetalle> materias, Set<String> aprobadas) {
+        if (!aprobadas.containsAll(m.prerrequisitos())) {
+            return false;
+        }
+
+        // necesita todas las demas materias de la malla aprobadas
+        if (m.requiereMallaCompleta()) {
+            for (String codigo : materias.keySet()) {
+                if (!codigo.equals(m.codigo()) && !aprobadas.contains(codigo)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private Map<String, String> estadoPorMateria(Long usuarioId) {
