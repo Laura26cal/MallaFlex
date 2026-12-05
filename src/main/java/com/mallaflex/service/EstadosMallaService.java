@@ -77,6 +77,17 @@ public class EstadosMallaService {
             return false;
         }
 
+        // correquisito aprobado, o con sus prerrequisitos aprobados para cursarlo junto
+        for (String codigo : m.correquisitos()) {
+            MateriaDetalle correquisito = materias.get(codigo);
+            if (aprobadas.contains(codigo) || correquisito == null) {
+                continue;
+            }
+            if (!aprobadas.containsAll(correquisito.prerrequisitos())) {
+                return false;
+            }
+        }
+
         // necesita todas las demas materias de la malla aprobadas
         if (m.requiereMallaCompleta()) {
             for (String codigo : materias.keySet()) {
