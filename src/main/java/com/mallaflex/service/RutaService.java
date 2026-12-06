@@ -88,7 +88,7 @@ public class RutaService {
                     if (!puedeIr(m, cumplidas, pendientes)) continue;
 
                     // La materia junto con sus correquisitos pendientes
-                    List<MateriaDetalle> grupo = grupoConCorrequisitos(m, todas, cumplidas, elegidas);
+                    List<MateriaDetalle> grupo = grupoConCorrequisitos(m, todas, cumplidas, elegidas, pendientes);
                     if (grupo == null) continue;
                     int extra = grupo.stream().mapToInt(MateriaDetalle::creditos).sum();
                     if (creditos + extra > maximo) continue;
@@ -160,21 +160,29 @@ public class RutaService {
         return true;
     }
 
-    // Devuelve la materia más sus correquisitos pendientes, o null si algún correquisito no puede ir
+    // Devuelve la materia más sus correquisitos pendientes (también los de sus correquisitos),
+    // o null si alguno no puede ir
     private List<MateriaDetalle> grupoConCorrequisitos(MateriaDetalle m,
                                                       Map<String, MateriaDetalle> todas,
                                                       Set<String> cumplidas,
-                                                      List<MateriaDetalle> elegidas) {
+                                                      List<MateriaDetalle> elegidas,
+                                                      Map<String, MateriaDetalle> pendientes) {
         List<MateriaDetalle> grupo = new ArrayList<>();
+        Deque<MateriaDetalle> porRevisar = new ArrayDeque<>();
         grupo.add(m);
-        for (String co : m.correquisitos()) {
-            if (cumplidas.contains(co)) continue;
-            boolean yaElegido = elegidas.stream().anyMatch(e -> e.codigo().equals(co));
-            if (yaElegido) continue;
-            MateriaDetalle c = todas.get(co);
-            if (c == null) continue;                       // correquisito fuera de la malla
-            if (!cumplidas.containsAll(c.prerrequisitos())) return null;
-            grupo.add(c);
+        porRevisar.add(m);
+        while (!porRevisar.isEmpty()) {
+            MateriaDetalle actual = porRevisar.pop();
+            for (String co : actual.correquisitos()) {
+                if (cumplidas.contains(co)) continue;
+                if (elegidas.stream().anyMatch(e -> e.codigo().equals(co))) continue;
+                if (grupo.stream().anyMatch(g -> g.codigo().equals(co))) continue;
+                MateriaDetalle c = todas.get(co);
+                if (c == null) continue;                       // correquisito fuera de la malla
+                if (!puedeIr(c, cumplidas, pendientes)) return null;
+                grupo.add(c);
+                porRevisar.add(c);
+            }
         }
         return grupo;
     }
