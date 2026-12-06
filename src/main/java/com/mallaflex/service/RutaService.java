@@ -2,6 +2,7 @@ package com.mallaflex.service;
 
 import com.mallaflex.entity.*;
 import com.mallaflex.repository.LibreEleccionRepository;
+import com.mallaflex.repository.NivelacionRequeridaRepository;
 import com.mallaflex.repository.ParametroRepository;
 import org.springframework.stereotype.Service;
 
@@ -19,15 +20,18 @@ public class RutaService {
     private final EstadosMallaService estadosService;
     private final ParametroRepository parametroRepo;
     private final LibreEleccionRepository libreRepo;
+    private final NivelacionRequeridaRepository nivelacionRepo;
 
     public RutaService(CatalogoConsultaService catalogo,
                        EstadosMallaService estadosService,
                        ParametroRepository parametroRepo,
-                       LibreEleccionRepository libreRepo) {
+                       LibreEleccionRepository libreRepo,
+                       NivelacionRequeridaRepository nivelacionRepo) {
         this.catalogo = catalogo;
         this.estadosService = estadosService;
         this.parametroRepo = parametroRepo;
         this.libreRepo = libreRepo;
+        this.nivelacionRepo = nivelacionRepo;
     }
 
     public RutaSugerida calcularRuta(Long usuarioId, String carreraCodigo) {
@@ -38,17 +42,21 @@ public class RutaService {
         int maximo = parametroRepo.findValorByClave("creditos_sobrecarga").orElse(MAX_POR_DEFECTO);
 
         int libreRestante = creditosLibrePendientes(malla, usuarioId);
+        Set<String> nivelacionPendiente = new HashSet<>(
+            nivelacionRepo.findMateriasByUsuarioIdAndEstado(usuarioId, "PENDIENTE"));
 
         Map<String, MateriaDetalle> todas = malla.semestres().stream()
             .flatMap(s -> s.materias().stream())
             .collect(Collectors.toMap(MateriaDetalle::codigo, m -> m, (a, b) -> a, LinkedHashMap::new));
 
-        // Ya cumplidas: aprobadas y en curso
+        // Ya cumplidas: aprobadas, en curso y las nivelaciones que no le toca cursar
         Set<String> cumplidas = new HashSet<>();
         Map<String, MateriaDetalle> pendientes = new LinkedHashMap<>();
         todas.forEach((codigo, m) -> {
             String e = estados.get(codigo);
-            if ("APROBADA".equals(e) || "EN_CURSO".equals(e)) cumplidas.add(codigo);
+            boolean nivelacionNoRequerida = "P".equals(m.tipologia())
+                && !nivelacionPendiente.contains(codigo) && !"PERDIDA".equals(e);
+            if ("APROBADA".equals(e) || "EN_CURSO".equals(e) || nivelacionNoRequerida) cumplidas.add(codigo);
             else pendientes.put(codigo, m);
         });
 
