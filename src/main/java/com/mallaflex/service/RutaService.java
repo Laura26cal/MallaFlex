@@ -77,7 +77,7 @@ public class RutaService {
                 for (MateriaDetalle m : candidatas) {
                     if (!pendientes.containsKey(m.codigo())) continue;
                     if (elegidas.contains(m)) continue;
-                    if (!puedeIr(m, cumplidas, elegidas, pendientes)) continue;
+                    if (!puedeIr(m, cumplidas, pendientes)) continue;
 
                     // La materia junto con sus correquisitos pendientes
                     List<MateriaDetalle> grupo = grupoConCorrequisitos(m, todas, cumplidas, elegidas);
@@ -143,16 +143,11 @@ public class RutaService {
 
     // Una materia puede ir si todos sus prerrequisitos ya están cumplidos en semestres ANTERIORES
     private boolean puedeIr(MateriaDetalle m, Set<String> cumplidas,
-                            List<MateriaDetalle> elegidasEsteSemestre,
                             Map<String, MateriaDetalle> pendientes) {
         if (!cumplidas.containsAll(m.prerrequisitos())) return false;
-        // Malla completa: solo cuando no queden otras pendientes (aparte de ella y las ya elegidas)
+        // Malla completa: solo cuando todas las demás ya se programaron en semestres anteriores
         if (m.requiereMallaCompleta()) {
-            long otras = pendientes.keySet().stream()
-                .filter(c -> !c.equals(m.codigo()))
-                .filter(c -> elegidasEsteSemestre.stream().noneMatch(e -> e.codigo().equals(c)))
-                .count();
-            return otras == 0;
+            return pendientes.size() == 1 && pendientes.containsKey(m.codigo());
         }
         return true;
     }
