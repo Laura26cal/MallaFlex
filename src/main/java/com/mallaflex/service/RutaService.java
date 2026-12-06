@@ -110,8 +110,17 @@ public class RutaService {
             numero++;
         }
 
+        // los creditos de libre eleccion que faltan van en semestres adicionales
+        while (pendientes.isEmpty() && libreRestante > 0 && numero <= TOPE_SEMESTRES) {
+            int creditos = Math.min(libreRestante, maximo);
+            resultado.add(new MallaSemestre(numero, creditos, List.of(libreEleccion(creditos))));
+            libreRestante -= creditos;
+            numero++;
+        }
+
         // Si quedaron pendientes sin poder programarse, la ruta es incompleta
-        Integer graduacion = pendientes.isEmpty() ? Integer.valueOf(resultado.size()) : null;
+        Integer graduacion = (pendientes.isEmpty() && libreRestante == 0)
+            ? Integer.valueOf(resultado.size()) : null;
         return new RutaSugerida(resultado, graduacion);
     }
 
