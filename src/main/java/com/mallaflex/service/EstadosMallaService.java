@@ -44,12 +44,15 @@ public class EstadosMallaService {
         }
 
         Set<String> aprobadas = aprobadas(estadoHistoria);
+        Set<String> enCursoPorOpcion = enCursoPorOpcion(estadoHistoria);
 
         Map<String, String> resultado = new LinkedHashMap<>();
         for (MateriaDetalle m : materias.values()) {
             String estado = estadoHistoria.get(m.codigo());
             if (aprobadas.contains(m.codigo())) {
                 estado = "APROBADA";
+            } else if (enCursoPorOpcion.contains(m.codigo())) {
+                estado = "EN_CURSO";
             } else if (estado == null) {
                 estado = puedeCursarse(m, materias, aprobadas) ? "DESBLOQUEADA" : "BLOQUEADA";
             }
@@ -70,6 +73,19 @@ public class EstadosMallaService {
             }
         }
         return aprobadas;
+    }
+
+    // las materias que se estan cursando con una de sus opciones
+    private Set<String> enCursoPorOpcion(Map<String, String> estadoHistoria) {
+        Set<String> enCurso = new HashSet<>();
+        for (Map.Entry<String, String> e : estadoHistoria.entrySet()) {
+            if (e.getValue().equals("EN_CURSO")) {
+                for (Materia m : opcionRepo.findMateriasByOpcion(e.getKey())) {
+                    enCurso.add(m.codigo());
+                }
+            }
+        }
+        return enCurso;
     }
 
     private boolean puedeCursarse(MateriaDetalle m, Map<String, MateriaDetalle> materias, Set<String> aprobadas) {
