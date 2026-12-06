@@ -1,6 +1,7 @@
 package com.mallaflex.service;
 
 import com.mallaflex.entity.*;
+import com.mallaflex.repository.LibreEleccionRepository;
 import com.mallaflex.repository.ParametroRepository;
 import org.springframework.stereotype.Service;
 
@@ -17,13 +18,16 @@ public class RutaService {
     private final CatalogoConsultaService catalogo;
     private final EstadosMallaService estadosService;
     private final ParametroRepository parametroRepo;
+    private final LibreEleccionRepository libreRepo;
 
     public RutaService(CatalogoConsultaService catalogo,
                        EstadosMallaService estadosService,
-                       ParametroRepository parametroRepo) {
+                       ParametroRepository parametroRepo,
+                       LibreEleccionRepository libreRepo) {
         this.catalogo = catalogo;
         this.estadosService = estadosService;
         this.parametroRepo = parametroRepo;
+        this.libreRepo = libreRepo;
     }
 
     public RutaSugerida calcularRuta(Long usuarioId, String carreraCodigo) {
@@ -32,6 +36,8 @@ public class RutaService {
 
         int minimo = parametroRepo.findValorByClave("creditos_minimos").orElse(MIN_POR_DEFECTO);
         int maximo = parametroRepo.findValorByClave("creditos_sobrecarga").orElse(MAX_POR_DEFECTO);
+
+        int libreRestante = creditosLibrePendientes(malla, usuarioId);
 
         Map<String, MateriaDetalle> todas = malla.semestres().stream()
             .flatMap(s -> s.materias().stream())
@@ -88,8 +94,18 @@ public class RutaService {
             if (elegidas.isEmpty()) break;   // nada se puede programar: evita bucle infinito
 
             for (MateriaDetalle m : elegidas) pendientes.remove(m.codigo());
+
+            // si el semestre queda bajo el minimo, se completa con libre eleccion
+            List<MateriaDetalle> delSemestre = new ArrayList<>(elegidas);
+            int libre = Math.min(libreRestante, Math.min(minimo, maximo) - creditos);
+            if (libre > 0) {
+                delSemestre.add(libreEleccion(libre));
+                creditos += libre;
+                libreRestante -= libre;
+            }
+
             // Las elegidas cuentan como cumplidas solo para el semestre siguiente
-            resultado.add(new MallaSemestre(numero, creditos, List.copyOf(elegidas)));
+            resultado.add(new MallaSemestre(numero, creditos, List.copyOf(delSemestre)));
             elegidas.forEach(m -> cumplidas.add(m.codigo()));
             numero++;
         }
@@ -97,6 +113,23 @@ public class RutaService {
         // Si quedaron pendientes sin poder programarse, la ruta es incompleta
         Integer graduacion = pendientes.isEmpty() ? Integer.valueOf(resultado.size()) : null;
         return new RutaSugerida(resultado, graduacion);
+    }
+
+    // creditos de libre eleccion que todavia le faltan al estudiante
+    private int creditosLibrePendientes(MallaCarrera malla, Long usuarioId) {
+        Integer exigidos = malla.carrera().creditosLibreEleccion();
+        int cursados = 0;
+        for (LibreEleccion le : libreRepo.findByUsuarioId(usuarioId)) {
+            if ("APROBADA".equals(le.estado()) || "EN_CURSO".equals(le.estado())) {
+                cursados += le.creditos();
+            }
+        }
+        return Math.max(0, (exigidos == null ? 0 : exigidos) - cursados);
+    }
+
+    private MateriaDetalle libreEleccion(int creditos) {
+        return new MateriaDetalle("LIBRE-ELECCION", "Libre elección", creditos, "L",
+            null, false, List.of(), List.of());
     }
 
     // Una materia puede ir si todos sus prerrequisitos ya están cumplidos en semestres ANTERIORES
