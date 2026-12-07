@@ -1,12 +1,22 @@
 package com.mallaflex.service;
 
-import com.mallaflex.entity.*;
-import com.mallaflex.repository.HistoriaAcademicaRepository;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Service;
 
-
-import java.util.*;
-import java.util.stream.Collectors;
+import com.mallaflex.entity.Carrera;
+import com.mallaflex.entity.HistoriaAcademica;
+import com.mallaflex.entity.MallaCarrera;
+import com.mallaflex.entity.MateriaDetalle;
+import com.mallaflex.entity.ResumenAcademico;
+import com.mallaflex.entity.ResumenTipologia;
+import com.mallaflex.repository.HistoriaAcademicaRepository;
 
 @Service
 public class AvanceService {
@@ -14,6 +24,7 @@ public class AvanceService {
     private final CatalogoConsultaService catalogo;
     private final EstadosMallaService estadosService;
     private final HistoriaAcademicaRepository historiaRepo;
+
 
     public AvanceService(CatalogoConsultaService catalogo,
                          EstadosMallaService estadosService,
@@ -23,6 +34,7 @@ public class AvanceService {
         this.historiaRepo = historiaRepo;
     }
 
+    @SuppressWarnings("ConvertToStringSwitch")
     public ResumenAcademico obtenerResumen(Long usuarioId, String carreraCodigo) {
         MallaCarrera malla = catalogo.obtenerMalla(carreraCodigo);
         Carrera carrera = malla.carrera();
@@ -32,14 +44,16 @@ public class AvanceService {
 
         List<MateriaDetalle> materias = malla.semestres().stream()
             .flatMap(s -> s.materias().stream())
+            .filter(m -> !esNivelacion(m.tipologia()))
             .toList();
 
         // Contadores
         int aprobadas = 0, cursando = 0, perdidas = 0, creditosAprobados = 0;
         for (MateriaDetalle m : materias) {
             String e = estados.get(m.codigo());
-            if ("APROBADA".equals(e)) { aprobadas++; creditosAprobados += m.creditos(); }
-            else if ("EN_CURSO".equals(e)) cursando++;
+            if ("APROBADA".equals(e)) { 
+                aprobadas++; creditosAprobados += m.creditos(); 
+            }else if ("EN_CURSO".equals(e)) cursando++;
             else if ("PERDIDA".equals(e)) perdidas++;
         }
 
@@ -50,13 +64,14 @@ public class AvanceService {
             calcularPapa(usuarioId, materias),
             aprobadas, cursando, perdidas, creditosAprobados,
             progreso,
-            null,                       // semestre estimado: sale de la ruta (Tarea C)
+            null,       // semestre estimado: sale de la ruta (Tarea C)
             resumenPorTipologia(materias, estados));
     }
 
    // PAPA = suma(nota * creditos) / suma(creditos), contando TODOS los intentos de cada materia
 private Double calcularPapa(Long usuarioId, List<MateriaDetalle> materiasMalla) {
     Map<String, Integer> creditos = materiasMalla.stream()
+        .filter(m -> m.creditos() > 0)
         .collect(Collectors.toMap(MateriaDetalle::codigo, MateriaDetalle::creditos, (a, b) -> a));
 
     double suma = 0;
@@ -93,5 +108,14 @@ private Double calcularPapa(Long usuarioId, List<MateriaDetalle> materiasMalla) 
                 lista.size() - apr - cur, cur));
         });
         return resultado;
+    }
+
+    private boolean esNivelacion(String tipologia) {
+        if (tipologia == null) return false;
+        String t = Normalizer.normalize(tipologia, Normalizer.Form.NFD)
+            .replaceAll("\\p{M}", "")
+            .trim()
+            .toUpperCase(Locale.ROOT);
+        return t.contains("NIVELACION");
     }
 }
