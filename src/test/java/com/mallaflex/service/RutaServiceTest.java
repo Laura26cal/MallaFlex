@@ -3,8 +3,11 @@ package com.mallaflex.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -529,5 +532,172 @@ class RutaServiceTest {
         assertThat(ruta.semestres()).isEmpty();
         assertThat(ruta.semestreGraduacion()).isNull();
         assertThat(ruta.sinProgramar()).hasSize(2);
+    }
+
+    // =====================================================================
+    // Nivelacion
+    // =====================================================================
+
+    @Test
+    @DisplayName("Una nivelacion que no le toca no se programa ni bloquea a las siguientes")
+    void nivelacionNoRequerida() {
+        malla(nivelacion("N", 3), materia("B", 3, "N"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.semestres()).hasSize(1);
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("B");
+        assertThat(ruta.semestreGraduacion()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Una nivelacion pendiente se programa antes de las materias que dependen de ella")
+    void nivelacionPendiente() {
+        malla(nivelacion("N", 3), materia("B", 3, "N"));
+        when(nivelacionRepo.findMateriasByUsuarioIdAndEstado(USUARIO, "PENDIENTE")).thenReturn(List.of("N"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("N");
+        assertThat(codigos(ruta.semestres().get(1))).containsExactly("B");
+        assertRutaValida(ruta, 21);
+    }
+
+    @Test
+    @DisplayName("Una nivelacion perdida se vuelve a cursar aunque no este pendiente")
+    void nivelacionPerdida() {
+        malla(nivelacion("N", 3), materia("B", 3, "N"));
+        estados.put("N", "PERDIDA");
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("N");
+    }
+
+    @Test
+    @DisplayName("Una nivelacion en curso cuenta como cumplida")
+    void nivelacionEnCurso() {
+        malla(nivelacion("N", 3), materia("B", 3, "N"));
+        when(nivelacionRepo.findMateriasByUsuarioIdAndEstado(USUARIO, "PENDIENTE")).thenReturn(List.of("N"));
+        estados.put("N", "EN_CURSO");
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("B");
+    }
+
+    @Test
+    @DisplayName("Una cadena de nivelaciones pendientes se programa completa")
+    void cadenaDeNivelaciones() {
+        malla(nivelacion("N1", 3), nivelacion("N2", 3, "N1"), materia("B", 3, "N2"));
+        when(nivelacionRepo.findMateriasByUsuarioIdAndEstado(USUARIO, "PENDIENTE")).thenReturn(List.of("N1", "N2"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.semestres()).hasSize(3);
+    }
+
+    // =====================================================================
+    // Rutas incompletas
+    // =====================================================================
+
+    @Test
+    @DisplayName("Una ruta completa no deja materias sin programar")
+    void rutaCompleta() {
+        malla(materia("A", 3), materia("B", 3, "A"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.sinProgramar()).isEmpty();
+        assertThat(ruta.semestreGraduacion()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Una ruta incompleta informa las materias que no se pudieron programar")
+    void rutaIncompleta() {
+        malla(materia("A", 3, "NO_EXISTE"), materia("B", 3), materia("C", 3, "A"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("B");
+        assertThat(ruta.semestreGraduacion()).isNull();
+        assertThat(ruta.sinProgramar()).extracting(MateriaDetalle::codigo).containsExactlyInAnyOrder("A", "C");
+    }
+
+    @Test
+    @DisplayName("Una ruta incompleta no agrega semestres de libre eleccion")
+    void rutaIncompletaSinLibre() {
+        libreExigidos = 33;
+        malla(materia("A", 3, "NO_EXISTE"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.semestres()).isEmpty();
+        assertThat(ruta.semestreGraduacion()).isNull();
+    }
+
+    @Test
+    @DisplayName("Un ciclo de prerrequisitos no cuelga el calculo y deja la ruta incompleta")
+    void cicloDePrerrequisitos() {
+        malla(materia("A", 3, "B"), materia("B", 3, "A"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.semestres()).isEmpty();
+        assertThat(ruta.sinProgramar()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("Una ruta mas larga que el tope de semestres queda incompleta")
+    void superaElTopeDeSemestres() {
+        List<MateriaDetalle> cadena = new ArrayList<>();
+        cadena.add(materia("M1", 3));
+        for (int i = 2; i <= 31; i++) {
+            cadena.add(materia("M" + i, 3, "M" + (i - 1)));
+        }
+        malla(cadena.toArray(new MateriaDetalle[0]));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.semestres()).hasSize(30);
+        assertThat(ruta.semestreGraduacion()).isNull();
+        assertThat(ruta.sinProgramar()).extracting(MateriaDetalle::codigo).containsExactly("M31");
+    }
+
+    // =====================================================================
+    // Una malla mas completa y la interaccion con los simulados
+    // =====================================================================
+
+    @Test
+    @DisplayName("Una malla con prerrequisitos, correquisitos y trabajo de grado queda bien distribuida")
+    void mallaCompletaBienDistribuida() {
+        libreExigidos = 6;
+        malla(materia("M1", 4), materia("M2", 4), materia("M3", 3),
+              materia("F1", 4, "M1"), materia("F2", 4, "M2"),
+              conPrerrequisitosYCorrequisitos("L1", 3, List.of("M3"), List.of("L2")),
+              conPrerrequisitosYCorrequisitos("L2", 3, List.of("M3"), List.of("L1")),
+              materia("S1", 3, "F1", "F2"), materia("S2", 3, "S1"),
+              requiereMallaCompleta("TG", 6, "S2"));
+        estados.put("M1", "APROBADA");
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.sinProgramar()).isEmpty();
+        assertThat(ruta.semestreGraduacion()).isEqualTo(ruta.semestres().size());
+        assertThat(codigos(ruta.semestres().get(ruta.semestres().size() - 1))).contains("TG");
+        assertRutaValida(ruta, 21);
+    }
+
+    @Test
+    @DisplayName("Consulta la malla y los estados una sola vez")
+    void consultaUnaSolaVez() {
+        malla(materia("A", 3));
+
+        ruta();
+
+        verify(catalogo, times(1)).obtenerMalla(CARRERA);
+        verify(estadosService, times(1)).estadosMalla(USUARIO, CARRERA);
+        verify(libreRepo, times(1)).findByUsuarioId(USUARIO);
+        verify(nivelacionRepo, times(1)).findMateriasByUsuarioIdAndEstado(USUARIO, "PENDIENTE");
     }
 }
