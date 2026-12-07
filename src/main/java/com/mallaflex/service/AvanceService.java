@@ -24,14 +24,16 @@ public class AvanceService {
     private final CatalogoConsultaService catalogo;
     private final EstadosMallaService estadosService;
     private final HistoriaAcademicaRepository historiaRepo;
-
+    private final RutaService rutaService;
 
     public AvanceService(CatalogoConsultaService catalogo,
                          EstadosMallaService estadosService,
-                         HistoriaAcademicaRepository historiaRepo) {
+                         HistoriaAcademicaRepository historiaRepo,
+                         RutaService rutaService) {
         this.catalogo = catalogo;
         this.estadosService = estadosService;
         this.historiaRepo = historiaRepo;
+        this.rutaService = rutaService;
     }
 
     @SuppressWarnings("ConvertToStringSwitch")
@@ -60,11 +62,13 @@ public class AvanceService {
         double progreso = carrera.creditosTotales() > 0
             ? creditosAprobados * 100.0 / carrera.creditosTotales() : 0.0;
 
+        Integer semestreGraduacion = rutaService.calcularRuta(usuarioId, carreraCodigo).semestreGraduacion();
+
         return new ResumenAcademico(
             calcularPapa(usuarioId, materias),
             aprobadas, cursando, perdidas, creditosAprobados,
             progreso,
-            null,       // semestre estimado: sale de la ruta (Tarea C)
+            semestreGraduacion, 
             resumenPorTipologia(materias, estados));
     }
 
