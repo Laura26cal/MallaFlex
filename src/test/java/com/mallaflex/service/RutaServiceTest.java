@@ -392,4 +392,142 @@ class RutaServiceTest {
         assertThat(ruta.semestres()).hasSize(3);
         assertThat(creditosDeLibreEleccion(ruta)).isEqualTo(50);
     }
+
+    // =====================================================================
+    // Materia que requiere la malla completa (Trabajo de grado)
+    // =====================================================================
+
+    @Test
+    @DisplayName("La materia que requiere la malla completa va despues de todas las demas")
+    void mallaCompletaVaAlFinal() {
+        malla(materia("A", 3), requiereMallaCompleta("TG", 6));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("A");
+        assertThat(codigos(ruta.semestres().get(1))).containsExactly("TG");
+        assertThat(ruta.semestreGraduacion()).isEqualTo(2);
+        assertRutaValida(ruta, 21);
+    }
+
+    @Test
+    @DisplayName("Si las demas estan en curso, la materia de malla completa va de una vez")
+    void mallaCompletaConLasDemasEnCurso() {
+        malla(materia("A", 3), requiereMallaCompleta("TG", 6));
+        estados.put("A", "EN_CURSO");
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("TG");
+    }
+
+    @Test
+    @DisplayName("La materia de malla completa tambien espera a sus propios prerrequisitos")
+    void mallaCompletaConPrerrequisitos() {
+        malla(materia("A", 3), materia("B", 3, "A"), requiereMallaCompleta("TG", 6, "B"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.semestres()).hasSize(3);
+        assertThat(codigos(ruta.semestres().get(2))).containsExactly("TG");
+    }
+
+    // =====================================================================
+    // Correquisitos
+    // =====================================================================
+
+    @Test
+    @DisplayName("Una materia y su correquisito van en el mismo semestre")
+    void correquisitosJuntos() {
+        malla(conCorrequisitos("A", 3, "B"), materia("B", 3));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.semestres()).hasSize(1);
+        assertThat(codigos(ruta.semestres().get(0))).containsExactlyInAnyOrder("A", "B");
+        assertRutaValida(ruta, 21);
+    }
+
+    @Test
+    @DisplayName("Si el correquisito tiene un prerrequisito pendiente, la materia espera")
+    void correquisitoConPrerrequisitoPendiente() {
+        malla(materia("P", 3), conPrerrequisitosYCorrequisitos("B", 3, List.of("P"), List.of()),
+              conCorrequisitos("A", 3, "B"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("P");
+        assertThat(codigos(ruta.semestres().get(1))).containsExactlyInAnyOrder("A", "B");
+        assertRutaValida(ruta, 21);
+    }
+
+    @Test
+    @DisplayName("Los correquisitos encadenados van todos juntos")
+    void correquisitosEncadenados() {
+        malla(conCorrequisitos("A", 3, "B"), conCorrequisitos("B", 3, "C"), materia("C", 3));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.semestres()).hasSize(1);
+        assertThat(codigos(ruta.semestres().get(0))).containsExactlyInAnyOrder("A", "B", "C");
+        assertRutaValida(ruta, 21);
+    }
+
+    @Test
+    @DisplayName("Un correquisito encadenado con prerrequisito pendiente retrasa a todo el grupo")
+    void correquisitoEncadenadoConPrerrequisito() {
+        malla(materia("P", 3), conPrerrequisitosYCorrequisitos("C", 3, List.of("P"), List.of()),
+              conCorrequisitos("A", 3, "B"), conCorrequisitos("B", 3, "C"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("P");
+        assertThat(codigos(ruta.semestres().get(1))).containsExactlyInAnyOrder("A", "B", "C");
+        assertRutaValida(ruta, 21);
+    }
+
+    @Test
+    @DisplayName("Dos materias que son correquisito una de otra van juntas")
+    void correquisitosMutuos() {
+        malla(conCorrequisitos("A", 3, "B"), conCorrequisitos("B", 3, "A"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.semestres()).hasSize(1);
+        assertThat(codigos(ruta.semestres().get(0))).containsExactlyInAnyOrder("A", "B");
+    }
+
+    @Test
+    @DisplayName("Un correquisito en curso no se vuelve a programar")
+    void correquisitoEnCurso() {
+        malla(conCorrequisitos("A", 3, "B"), materia("B", 3));
+        estados.put("B", "EN_CURSO");
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("A");
+    }
+
+    @Test
+    @DisplayName("Un correquisito que no esta en la malla se ignora")
+    void correquisitoFueraDeLaMalla() {
+        malla(conCorrequisitos("A", 3, "FUERA"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("A");
+    }
+
+    @Test
+    @DisplayName("Un grupo de correquisitos que no cabe en el maximo no se programa")
+    void grupoMasGrandeQueElMaximo() {
+        creditos(6, 6);
+        malla(conCorrequisitos("A", 6, "B"), conCorrequisitos("B", 6, "A"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.semestres()).isEmpty();
+        assertThat(ruta.semestreGraduacion()).isNull();
+        assertThat(ruta.sinProgramar()).hasSize(2);
+    }
 }
