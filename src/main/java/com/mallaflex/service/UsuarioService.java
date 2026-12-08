@@ -7,6 +7,7 @@ import com.mallaflex.entity.Usuario;
 import com.mallaflex.exception.RecursoNoEncontradoException;
 import com.mallaflex.exception.ReglaNegocioException;
 import com.mallaflex.repository.CarreraRepository;
+import com.mallaflex.repository.HistoriaAcademicaRepository;
 import com.mallaflex.repository.UsuarioRepository;
 
 @Service
@@ -16,15 +17,18 @@ public class UsuarioService {
     private final CarreraRepository carreraRepository;
     private final AutenticacionService autenticacionService;
     private final VerificacionCorreoService verificacionCorreoService;
+    private final HistoriaAcademicaRepository historiaAcademicaRepository;
 
     public UsuarioService(UsuarioRepository usuarioRepository,
                           CarreraRepository carreraRepository,
                           AutenticacionService autenticacionService,
-                          VerificacionCorreoService verificacionCorreoService) {
+                          VerificacionCorreoService verificacionCorreoService,
+                          HistoriaAcademicaRepository historiaAcademicaRepository) {
         this.usuarioRepository = usuarioRepository;
         this.carreraRepository = carreraRepository;
         this.autenticacionService = autenticacionService;
         this.verificacionCorreoService = verificacionCorreoService;
+        this.historiaAcademicaRepository = historiaAcademicaRepository;
     }
 
     @Transactional(readOnly = true)
@@ -77,6 +81,43 @@ public class UsuarioService {
         verificacionCorreoService.generarYEnviar(usuario.id(), usuario.correo());
     }
 
+    public Usuario cambiarCarrera(Long usuarioId, String nuevaCarreraCodigo) {
+        
+        if (usuarioId == null) {
+            throw new ReglaNegocioException("El ID del usuario es obligatorio.");
+        }
+        if (esVacio(nuevaCarreraCodigo)) {
+            throw new ReglaNegocioException("El código de la nueva carrera es obligatorio.");
+        }
+        String codigoLimpio = nuevaCarreraCodigo.trim();
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El usuario no existe."));
+        if ("ADMIN".equals(usuario.rol())) {
+            throw new ReglaNegocioException("Los administradores no tienen carrera asignada.");
+        }
+
+        if (!carreraRepository.existsByCodigo(codigoLimpio)) {
+            throw new RecursoNoEncontradoException("La carrera " + codigoLimpio + " no existe.");
+        }
+
+        if (codigoLimpio.equals(usuario.carreraCodigo())) {
+            throw new ReglaNegocioException("Usted ya está inscrito en la carrera " + codigoLimpio + ".");
+        }
+        if(historiaAcademicaRepository.countMateriasPorEstado(usuarioId, "EN_CURSO") > 0) {
+            throw new ReglaNegocioException("No se puede cambiar de carrera mientras halla materias en curso.");
+        }
+
+        return new Usuario(
+                usuario.id(),
+                usuario.nombre(),
+                usuario.correo(),
+                null,
+                usuario.rol(),
+                codigoLimpio,
+                usuario.correoVerificado()
+        );
+    }
+
     private Usuario validarDatosRegistro(Usuario u) {
         if (u == null || esVacio(u.nombre())) {
             throw new ReglaNegocioException("El nombre del usuario es obligatorio.");
@@ -97,7 +138,8 @@ public class UsuarioService {
                 u.correo().trim(),
                 u.password(),
                 rol,
-                carrera
+                carrera,
+                u.correoVerificado()
         );
     }
 
