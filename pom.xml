@@ -43,6 +43,8 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
+        
+
         <!-- Acceso a datos con JDBC: JdbcTemplate + pool de conexiones (Hikari) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
