@@ -9,6 +9,7 @@ import com.mallaflex.repository.HistoriaAcademicaRepository;
 import com.mallaflex.repository.MateriaOpcionRepository;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -89,7 +90,7 @@ public class EstadosMallaService {
     }
 
     private boolean puedeCursarse(MateriaDetalle m, Map<String, MateriaDetalle> materias, Set<String> aprobadas) {
-        if (!aprobadas.containsAll(m.prerrequisitos())) {
+        if (!aprobadas.containsAll(delaMalla(m.prerrequisitos(), materias))) {
             return false;
         }
 
@@ -99,7 +100,7 @@ public class EstadosMallaService {
             if (aprobadas.contains(codigo) || correquisito == null) {
                 continue;
             }
-            if (!aprobadas.containsAll(correquisito.prerrequisitos())) {
+            if (!aprobadas.containsAll(delaMalla(correquisito.prerrequisitos(), materias))) {
                 return false;
             }
         }
@@ -113,6 +114,17 @@ public class EstadosMallaService {
             }
         }
         return true;
+    }
+
+    // los prerrequisitos que no son de esta malla no aplican
+    private List<String> delaMalla(List<String> codigos, Map<String, MateriaDetalle> materias) {
+        List<String> dentro = new ArrayList<>();
+        for (String codigo : codigos) {
+            if (materias.containsKey(codigo)) {
+                dentro.add(codigo);
+            }
+        }
+        return dentro;
     }
 
     private Map<String, String> estadoPorMateria(Long usuarioId) {
