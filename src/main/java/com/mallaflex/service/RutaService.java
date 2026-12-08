@@ -49,6 +49,11 @@ public class RutaService {
             .flatMap(s -> s.materias().stream())
             .collect(Collectors.toMap(MateriaDetalle::codigo, m -> m, (a, b) -> a, LinkedHashMap::new));
 
+        // los prerrequisitos y correquisitos que no son de esta malla no aplican
+        todas.replaceAll((codigo, m) -> new MateriaDetalle(m.codigo(), m.nombre(), m.creditos(),
+            m.tipologia(), m.semestreSugerido(), m.requiereMallaCompleta(),
+            soloDeLaMalla(m.prerrequisitos(), todas), soloDeLaMalla(m.correquisitos(), todas)));
+
         // Ya cumplidas: aprobadas, en curso y las nivelaciones que no le toca cursar
         Set<String> cumplidas = new HashSet<>();
         Map<String, MateriaDetalle> pendientes = new LinkedHashMap<>();
@@ -221,6 +226,10 @@ public class RutaService {
             resultado.put(c, vistos.size());
         }
         return resultado;
+    }
+
+    private List<String> soloDeLaMalla(List<String> codigos, Map<String, MateriaDetalle> todas) {
+        return codigos.stream().filter(todas::containsKey).toList();
     }
 
     private Map<String, List<String>> dependientes(Map<String, MateriaDetalle> todas) {
