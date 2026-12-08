@@ -105,10 +105,10 @@ public class EstadosMallaService {
             }
         }
 
-        // necesita todas las demas materias de la malla aprobadas
+        // necesita las demas materias de la malla aprobadas (menos las que tambien lo necesitan)
         if (m.requiereMallaCompleta()) {
-            for (String codigo : materias.keySet()) {
-                if (!codigo.equals(m.codigo()) && !aprobadas.contains(codigo)) {
+            for (MateriaDetalle otra : materias.values()) {
+                if (!otra.requiereMallaCompleta() && !aprobadas.contains(otra.codigo())) {
                     return false;
                 }
             }
