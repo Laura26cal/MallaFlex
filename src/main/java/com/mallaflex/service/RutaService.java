@@ -158,9 +158,10 @@ public class RutaService {
     private boolean puedeIr(MateriaDetalle m, Set<String> cumplidas,
                             Map<String, MateriaDetalle> pendientes) {
         if (!cumplidas.containsAll(m.prerrequisitos())) return false;
-        // Malla completa: solo cuando todas las demás ya se programaron en semestres anteriores
+        // Malla completa: solo cuando las demás ya se programaron en semestres anteriores
+        // (si hay varias materias así, pueden ir juntas al final)
         if (m.requiereMallaCompleta()) {
-            return pendientes.size() == 1 && pendientes.containsKey(m.codigo());
+            return pendientes.values().stream().allMatch(MateriaDetalle::requiereMallaCompleta);
         }
         return true;
     }
