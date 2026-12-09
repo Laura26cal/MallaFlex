@@ -59,7 +59,7 @@ class RutaServiceTest {
         creditos(10, 21);   // los valores de la tabla parametro
     }
 
-    // ---------- ayudas para armar cada escenario ----------
+    // ayudas para armar cada escenario
 
     private void creditos(int minimo, int maximo) {
         when(parametroRepo.findValorByClave("creditos_minimos")).thenReturn(Optional.of(minimo));
@@ -138,9 +138,7 @@ class RutaServiceTest {
         }
     }
 
-    // =====================================================================
     // Prerrequisitos y orden
-    // =====================================================================
 
     @Test
     @DisplayName("Una cadena de prerrequisitos se programa un semestre por materia")
@@ -254,9 +252,7 @@ class RutaServiceTest {
         assertThat(codigos(ruta.semestres().get(1))).containsExactly("B");
     }
 
-    // =====================================================================
     // Creditos minimos y maximos
-    // =====================================================================
 
     @Test
     @DisplayName("Un semestre se llena hasta el maximo de creditos")
@@ -396,9 +392,7 @@ class RutaServiceTest {
         assertThat(creditosDeLibreEleccion(ruta)).isEqualTo(50);
     }
 
-    // =====================================================================
     // Materia que requiere la malla completa (Trabajo de grado)
-    // =====================================================================
 
     @Test
     @DisplayName("La materia que requiere la malla completa va despues de todas las demas")
@@ -435,9 +429,7 @@ class RutaServiceTest {
         assertThat(codigos(ruta.semestres().get(2))).containsExactly("TG");
     }
 
-    // =====================================================================
     // Correquisitos
-    // =====================================================================
 
     @Test
     @DisplayName("Una materia y su correquisito van en el mismo semestre")
@@ -534,9 +526,7 @@ class RutaServiceTest {
         assertThat(ruta.sinProgramar()).hasSize(2);
     }
 
-    // =====================================================================
     // Nivelacion
-    // =====================================================================
 
     @Test
     @DisplayName("Una nivelacion que no le toca no se programa ni bloquea a las siguientes")
@@ -597,9 +587,7 @@ class RutaServiceTest {
         assertThat(ruta.semestres()).hasSize(3);
     }
 
-    // =====================================================================
     // Rutas incompletas
-    // =====================================================================
 
     @Test
     @DisplayName("Una ruta completa no deja materias sin programar")
@@ -664,9 +652,7 @@ class RutaServiceTest {
         assertThat(ruta.sinProgramar()).extracting(MateriaDetalle::codigo).containsExactly("M31");
     }
 
-    // =====================================================================
     // Prerrequisitos que no son de la malla y varias materias de malla completa
-    // =====================================================================
 
     @Test
     @DisplayName("Un prerrequisito que no es de esta malla no bloquea a la materia")
@@ -729,9 +715,7 @@ class RutaServiceTest {
         assertThat(codigos(ruta.semestres().get(0))).containsExactlyInAnyOrder("TG1", "TG2");
     }
 
-    // =====================================================================
     // Una malla mas completa y la interaccion con los simulados
-    // =====================================================================
 
     @Test
     @DisplayName("Una malla con prerrequisitos, correquisitos y trabajo de grado queda bien distribuida")

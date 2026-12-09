@@ -47,7 +47,7 @@ class RutaMallaRealIT {
         Files.deleteIfExists(Path.of("target/ruta-real.db"));
     }
 
-    // ---------- ayudas ----------
+    // ayudas
 
     private Long estudiante() {
         return jdbc.queryForObject("SELECT id FROM usuario WHERE correo = ?", Long.class, "estudiante@mallaflex.com");
@@ -158,9 +158,7 @@ class RutaMallaRealIT {
         return orden.get(i) / 1e6;
     }
 
-    // =====================================================================
     // Validacion con la malla real
-    // =====================================================================
 
     @Test
     @DisplayName("Un estudiante nuevo obtiene una ruta completa y valida en cada malla real")
@@ -229,9 +227,7 @@ class RutaMallaRealIT {
         }
     }
 
-    // =====================================================================
     // NFR-01: rendimiento
-    // =====================================================================
 
     @Test
     @DisplayName("NFR-01: generar la ruta completa tarda menos de 3 segundos en el 90% de los casos")
