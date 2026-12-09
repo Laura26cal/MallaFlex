@@ -56,31 +56,35 @@ CREATE INDEX IF NOT EXISTS idx_carrera_materia_materia
 -- prerrequisito
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS prerrequisito (
+  carrera_codigo    TEXT NOT NULL,
   materia_codigo    TEXT NOT NULL,
   requisito_codigo  TEXT NOT NULL,
-  PRIMARY KEY (materia_codigo, requisito_codigo),
+  PRIMARY KEY (carrera_codigo, materia_codigo, requisito_codigo),
   CHECK (materia_codigo <> requisito_codigo),
+  FOREIGN KEY (carrera_codigo)   REFERENCES carrera (codigo) ON DELETE CASCADE,
   FOREIGN KEY (materia_codigo)   REFERENCES materia (codigo) ON DELETE CASCADE,
   FOREIGN KEY (requisito_codigo) REFERENCES materia (codigo) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_prerrequisito_requisito
-  ON prerrequisito (requisito_codigo);
+  ON prerrequisito (carrera_codigo, requisito_codigo);
 
 -- -----------------------------------------------------
 -- correquisito
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS correquisito (
+  carrera_codigo       TEXT NOT NULL,
   materia_codigo       TEXT NOT NULL,
   correquisito_codigo  TEXT NOT NULL,
-  PRIMARY KEY (materia_codigo, correquisito_codigo),
+  PRIMARY KEY (carrera_codigo, materia_codigo, correquisito_codigo),
   CHECK (materia_codigo <> correquisito_codigo),
+  FOREIGN KEY (carrera_codigo)      REFERENCES carrera (codigo) ON DELETE CASCADE,
   FOREIGN KEY (materia_codigo)      REFERENCES materia (codigo) ON DELETE CASCADE,
   FOREIGN KEY (correquisito_codigo) REFERENCES materia (codigo) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_correquisito_correquisito
-  ON correquisito (correquisito_codigo);
+  ON correquisito (carrera_codigo, correquisito_codigo);
 
 -- -----------------------------------------------------
 -- materia_opcion (para optativas por ahora solo trabajo de grado)
