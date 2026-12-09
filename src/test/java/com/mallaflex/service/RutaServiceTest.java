@@ -615,20 +615,20 @@ class RutaServiceTest {
     @Test
     @DisplayName("Una ruta incompleta informa las materias que no se pudieron programar")
     void rutaIncompleta() {
-        malla(materia("A", 3, "NO_EXISTE"), materia("B", 3), materia("C", 3, "A"));
+        malla(materia("A", 3, "Z"), materia("Z", 3, "A"), materia("B", 3), materia("C", 3, "A"));
 
         RutaSugerida ruta = ruta();
 
         assertThat(codigos(ruta.semestres().get(0))).containsExactly("B");
         assertThat(ruta.semestreGraduacion()).isNull();
-        assertThat(ruta.sinProgramar()).extracting(MateriaDetalle::codigo).containsExactlyInAnyOrder("A", "C");
+        assertThat(ruta.sinProgramar()).extracting(MateriaDetalle::codigo).containsExactlyInAnyOrder("A", "Z", "C");
     }
 
     @Test
     @DisplayName("Una ruta incompleta no agrega semestres de libre eleccion")
     void rutaIncompletaSinLibre() {
         libreExigidos = 33;
-        malla(materia("A", 3, "NO_EXISTE"));
+        malla(materia("A", 3, "Z"), materia("Z", 3, "A"));
 
         RutaSugerida ruta = ruta();
 
@@ -662,6 +662,71 @@ class RutaServiceTest {
         assertThat(ruta.semestres()).hasSize(30);
         assertThat(ruta.semestreGraduacion()).isNull();
         assertThat(ruta.sinProgramar()).extracting(MateriaDetalle::codigo).containsExactly("M31");
+    }
+
+    // =====================================================================
+    // Prerrequisitos que no son de la malla y varias materias de malla completa
+    // =====================================================================
+
+    @Test
+    @DisplayName("Un prerrequisito que no es de esta malla no bloquea a la materia")
+    void prerrequisitoDeOtraMallaNoBloquea() {
+        malla(materia("A", 3, "OTRA_MALLA"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("A");
+        assertThat(ruta.semestreGraduacion()).isEqualTo(1);
+        assertThat(ruta.sinProgramar()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Si ademas de uno de otra malla pide uno de esta malla, espera a ese")
+    void prerrequisitoDeLaMallaYDeOtraMalla() {
+        malla(materia("A", 3), materia("B", 3, "A", "OTRA_MALLA"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("A");
+        assertThat(codigos(ruta.semestres().get(1))).containsExactly("B");
+        assertRutaValida(ruta, 21);
+    }
+
+    @Test
+    @DisplayName("Un correquisito con prerrequisito de otra malla se programa con su materia")
+    void correquisitoConPrerrequisitoDeOtraMalla() {
+        malla(conPrerrequisitosYCorrequisitos("B", 3, List.of("OTRA_MALLA"), List.of()),
+              conCorrequisitos("A", 3, "B"));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.semestres()).hasSize(1);
+        assertThat(codigos(ruta.semestres().get(0))).containsExactlyInAnyOrder("A", "B");
+    }
+
+    @Test
+    @DisplayName("Varias materias que requieren la malla completa van juntas al final")
+    void variasMateriasDeMallaCompleta() {
+        malla(materia("A", 3), requiereMallaCompleta("TG1", 6), requiereMallaCompleta("TG2", 6));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(codigos(ruta.semestres().get(0))).containsExactly("A");
+        assertThat(codigos(ruta.semestres().get(1))).containsExactlyInAnyOrder("TG1", "TG2");
+        assertThat(ruta.semestreGraduacion()).isEqualTo(2);
+        assertThat(ruta.sinProgramar()).isEmpty();
+        assertRutaValida(ruta, 21);
+    }
+
+    @Test
+    @DisplayName("Si todas las materias requieren la malla completa, van juntas desde el inicio")
+    void soloMateriasDeMallaCompleta() {
+        malla(requiereMallaCompleta("TG1", 6), requiereMallaCompleta("TG2", 6));
+
+        RutaSugerida ruta = ruta();
+
+        assertThat(ruta.semestres()).hasSize(1);
+        assertThat(codigos(ruta.semestres().get(0))).containsExactlyInAnyOrder("TG1", "TG2");
     }
 
     // =====================================================================
