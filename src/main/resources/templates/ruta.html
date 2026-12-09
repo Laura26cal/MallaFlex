@@ -17,12 +17,63 @@
             <header class="top">
                 <div>
                     <h2 class="titulo">Tu ruta de inscripción</h2>
-            
+                    <p class="sub" th:text="${malla.carrera.nombre}">Ingeniería de Sistemas y Computación.</p>
                 </div>
                 <div class="user">
+                    <select onchange="location.href='/ruta?carrera=' + this.value">
+                        <option th:each="c : ${carreras}"
+                                th:value="${c.codigo}"
+                                th:text="${c.codigo + ' - ' + c.nombre}"
+                                th:selected="${c.codigo == malla.carrera.codigo}">272A - Ingeniería</option>
+                    </select>
                     <div th:replace="~{fragments :: perfil}"></div>
                 </div>
             </header>
+
+
+            <div class="grid">
+                <div class="card rosa">
+                    <h3>Semestre estimado de graduación</h3>
+                    <p th:if="${ruta.semestreGraduacion != null and ruta.semestreGraduacion > 0}"
+                    th:text="'En ' + ${ruta.semestreGraduacion} + (${ruta.semestreGraduacion == 1} ? ' semestre' : ' semestres') + ' contando desde el próximo'">En 6 semestres</p>
+                    <p th:if="${ruta.semestreGraduacion != null and ruta.semestreGraduacion == 0}">¡Ya no te quedan materias por cursar!</p>
+                    <p th:if="${ruta.semestreGraduacion == null}">No se pudo completar la ruta</p>
+                </div>
+
+                <div class="card">
+                    <p>Semestres en la ruta</p>
+                    <h2 th:text="${#lists.size(ruta.semestres)}">6</h2>
+                </div>
+
+                <div class="card">
+                    <p>Créditos por cursar</p>
+                    <h2 th:text="${#aggregates.sum(ruta.semestres.![creditos]) ?: 0}">90</h2>
+                </div>
+            </div>
+
+            <div class="alerta error" th:if="${ruta.semestreGraduacion == null}">
+                Hay materias que no se pudieron programar (revisa prerrequisitos o la carga de créditos de la malla).
+                Esta es la ruta parcial que sí se pudo armar.
+            </div>
+
+            <div class="alerta ok" th:if="${#lists.isEmpty(ruta.semestres) and ruta.semestreGraduacion != null}">
+                No tienes materias pendientes en esta carrera.
+            </div>
+
+
+            <div class="semestres" th:unless="${#lists.isEmpty(ruta.semestres)}">
+                <div class="semestre" th:each="s : ${ruta.semestres}">
+                    <h3 th:text="'Semestre ' + ${s.semestre}">Semestre 1</h3>
+                    <p class="semestre-creditos" th:text="${s.creditos} + ' créditos'">15 créditos</p>
+
+                    <div class="materia pendiente" th:each="m : ${s.materias}">
+                        <h4 th:text="${m.nombre}">Materia</h4>
+                        <p th:text="${m.creditos} + ' cr.'">3 cr.</p>
+                    </div>
+                </div>
+            </div>
+
+
 
 
             

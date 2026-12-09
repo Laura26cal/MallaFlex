@@ -1014,3 +1014,17 @@ input[readonly] {
         font-size: 56px;
     }
 }
+
+/* Pantalla de ruta óptima */
+.semestre-creditos {
+    text-align: center;
+    color: #777;
+    font-size: 13px;
+    margin: 0 0 6px;
+}
+
+.materia.pendiente {
+    background: white;
+    border: 1px solid #ddd;
+    color: #222;
+}

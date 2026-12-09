@@ -13,6 +13,7 @@ import com.mallaflex.service.HistoriaService;
 import java.util.Map;
 import com.mallaflex.service.EstadosMallaService;
 import com.mallaflex.service.AvanceService;
+import com.mallaflex.service.RutaService;
 
 
 import jakarta.servlet.http.HttpSession;
@@ -24,13 +25,16 @@ public class PaginasController {
     private final HistoriaService historiaService;
     private final EstadosMallaService estadosService;
     private final AvanceService avanceService;
+    private final RutaService rutaService;
 
     public PaginasController(CatalogoConsultaService consulta, HistoriaService historiaService,
-                            EstadosMallaService estadosService, AvanceService avanceService) {
+                            EstadosMallaService estadosService, AvanceService avanceService,
+                            RutaService rutaService) {
         this.consulta = consulta;
         this.historiaService = historiaService;
         this.estadosService = estadosService;
         this.avanceService = avanceService;
+        this.rutaService = rutaService;
     }
 
     @GetMapping("/")
@@ -98,14 +102,21 @@ public class PaginasController {
     }
 
     @GetMapping("/ruta")
-    public String ruta(HttpSession session, Model model) {
+    public String ruta(@RequestParam(required = false) String carrera, HttpSession session, Model model) {
         Usuario usuario = usuarioEnSesion(session);
         if (usuario == null) {
             return "redirect:/login";
         }
+        if (esAdmin(usuario)) return "redirect:/admin/mallas";
+
+        String codigo = resolverCarrera(carrera, usuario);
         cargarDatosSesion(model, usuario);
+        model.addAttribute("carreras", consulta.listarCarreras());
+        model.addAttribute("malla", consulta.obtenerMalla(codigo));
+        model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
+        model.addAttribute("ruta", rutaService.calcularRuta(usuario.id(), codigo));
         return "ruta";
-     }
+    }
 
     private Usuario usuarioEnSesion(HttpSession session) {
         return (Usuario) session.getAttribute("usuario");

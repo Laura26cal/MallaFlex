@@ -63,7 +63,9 @@
                 </div>
                 <div class="card rosa">
                     <h3>Semestre estimado de graduación</h3>
-                    <p>Genera tu ruta para calcularlo</p>
+                    <p th:if="${resumen != null and resumen.semestreEstimadoGraduacion != null}"
+                    th:text="'En ' + ${resumen.semestreEstimadoGraduacion} + (${resumen.semestreEstimadoGraduacion == 1} ? ' semestre' : ' semestres')">En 6 semestres</p>
+                    <p th:unless="${resumen != null and resumen.semestreEstimadoGraduacion != null}">Genera tu ruta para calcularlo</p>
                     <button type="button" onclick="location.href='/ruta'">Generar ruta óptima</button>
                 </div>
             </div>
