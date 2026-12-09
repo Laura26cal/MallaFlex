@@ -9,10 +9,10 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.mallaflex.exception.RecursoNoEncontradoException;
-import com.mallaflex.exception.ReglaNegocioException;
 import com.mallaflex.entity.Carrera;
 import com.mallaflex.entity.Materia;
+import com.mallaflex.exception.RecursoNoEncontradoException;
+import com.mallaflex.exception.ReglaNegocioException;
 import com.mallaflex.repository.CarreraRepository;
 import com.mallaflex.repository.HistoriaAcademicaRepository;
 import com.mallaflex.repository.MallaRepository;
@@ -73,27 +73,15 @@ public class CatalogoAdminService implements ICatalogoAdmin {
     // materias
 
     @Override
-    public Materia crearMateria(Materia materia, List<String> prerrequisitos, List<String> correquisitos) {
+    public Materia crearMateria(Materia materia) {
         Materia limpia = validarDatosMateria(materia);
 
-        // codigo unico
+  
         if (materiaRepository.existsByCodigo(limpia.codigo())) {
             throw new ReglaNegocioException("Ya existe una materia con el código " + limpia.codigo() + ".");
         }
 
-        List<String> pre = normalizar(prerrequisitos);
-        List<String> co = normalizar(correquisitos);
-        validarPrerrequisitos(limpia.codigo(), pre);
-        validarCorrequisitos(limpia.codigo(), co);
-
-        // ya validado, se guarda
         materiaRepository.save(limpia);
-        if (!pre.isEmpty()) {
-            materiaRepository.replacePrerrequisitos(limpia.codigo(), pre);
-        }
-        if (!co.isEmpty()) {
-            materiaRepository.replaceCorrequisitos(limpia.codigo(), co);
-        }
         return limpia;
     }
 
@@ -135,19 +123,21 @@ public class CatalogoAdminService implements ICatalogoAdmin {
     }
 
     @Override
-    public void reemplazarPrerrequisitos(String materiaCodigo, List<String> prerrequisitos) {
+    public void reemplazarPrerrequisitos(String carreraCodigo, String materiaCodigo, List<String> prerrequisitos) {
+        obtenerCarreraOFallar(carreraCodigo);
         obtenerMateriaOFallar(materiaCodigo);
         List<String> pre = normalizar(prerrequisitos);
-        validarPrerrequisitos(materiaCodigo, pre);
-        materiaRepository.replacePrerrequisitos(materiaCodigo, pre);
+        validarPrerrequisitos(carreraCodigo, materiaCodigo, pre);
+        materiaRepository.replacePrerrequisitos(carreraCodigo, materiaCodigo, pre);
     }
 
     @Override
-    public void reemplazarCorrequisitos(String materiaCodigo, List<String> correquisitos) {
+    public void reemplazarCorrequisitos(String carreraCodigo, String materiaCodigo, List<String> correquisitos) {
+        obtenerCarreraOFallar(carreraCodigo);
         obtenerMateriaOFallar(materiaCodigo);
         List<String> co = normalizar(correquisitos);
         validarCorrequisitos(materiaCodigo, co);
-        materiaRepository.replaceCorrequisitos(materiaCodigo, co);
+        materiaRepository.replaceCorrequisitos(carreraCodigo, materiaCodigo, co);
     }
 
     @Override
@@ -199,7 +189,14 @@ public class CatalogoAdminService implements ICatalogoAdmin {
             throw new RecursoNoEncontradoException("La materia " + etiqueta(materiaCodigo)
                     + " no está en la malla de la carrera " + carrera.nombre() + ".");
         }
+        List<String> dependientes = materiaRepository.findMateriasQueRequieren(carreraCodigo, materiaCodigo);
+        if (!dependientes.isEmpty()) {
+            throw new ReglaNegocioException("No se puede quitar " + etiqueta(materiaCodigo) + " de "
+                    + carrera.nombre() + ": es prerrequisito de " + etiquetas(dependientes) + ".");
+        }
         mallaRepository.removeMateria(carreraCodigo, materiaCodigo);
+        materiaRepository.replacePrerrequisitos(carreraCodigo, materiaCodigo, List.of());
+        materiaRepository.replaceCorrequisitos(carreraCodigo, materiaCodigo, List.of());
     }
 
     @Override
@@ -224,10 +221,18 @@ public class CatalogoAdminService implements ICatalogoAdmin {
     public void crearMateriaEnMalla(String carreraCodigo, Materia materia, List<String> prerrequisitos,
                                     List<String> correquisitos, String tipologia, Integer semestreSugerido,
                                     boolean requiereMallaCompleta) {
+        obtenerCarreraOFallar(carreraCodigo);
         Materia limpia = validarDatosMateria(materia);
-        crearMateria(limpia, prerrequisitos, correquisitos);
+        List<String> pre = normalizar(prerrequisitos);
+        List<String> co = normalizar(correquisitos);
+        validarPrerrequisitos(carreraCodigo, limpia.codigo(), pre);
+        validarCorrequisitos(limpia.codigo(), co);
+
+        crearMateria(limpia);
         asignarMateriaACarrera(carreraCodigo, limpia.codigo(), tipologia, semestreSugerido,
                 requiereMallaCompleta);
+        materiaRepository.replacePrerrequisitos(carreraCodigo, limpia.codigo(), pre);
+        materiaRepository.replaceCorrequisitos(carreraCodigo, limpia.codigo(), co);
     }
 
     @Override
@@ -238,8 +243,8 @@ public class CatalogoAdminService implements ICatalogoAdmin {
         actualizarMateria(limpia);
         actualizarMateriaEnCarrera(carreraCodigo, limpia.codigo(), tipologia, semestreSugerido,
                 requiereMallaCompleta);
-        reemplazarPrerrequisitos(limpia.codigo(), prerrequisitos);
-        reemplazarCorrequisitos(limpia.codigo(), correquisitos);
+        reemplazarPrerrequisitos(carreraCodigo, limpia.codigo(), prerrequisitos);
+        reemplazarCorrequisitos(carreraCodigo, limpia.codigo(), correquisitos);
     }
 
 
@@ -285,7 +290,7 @@ public class CatalogoAdminService implements ICatalogoAdmin {
         return new Materia(m.codigo().trim(), m.nombre().trim(), m.creditos());
     }
 
-    private void validarPrerrequisitos(String materiaCodigo, List<String> prerrequisitos) {
+    private void validarPrerrequisitos(String carreraCodigo, String materiaCodigo, List<String> prerrequisitos) {
         for (String requisito : prerrequisitos) {
             if (requisito.equals(materiaCodigo)) {
                 throw new ReglaNegocioException("Una materia no puede ser prerrequisito de sí misma.");
@@ -295,7 +300,7 @@ public class CatalogoAdminService implements ICatalogoAdmin {
             }
         }
 
-        Map<String, List<String>> grafo = materiaRepository.findGrafoPrerrequisitos();
+        Map<String, List<String>> grafo = materiaRepository.findGrafoPrerrequisitos(carreraCodigo);
         Optional<List<String>> ciclo = validadorPrerrequisitos.encontrarCiclo(grafo, materiaCodigo, prerrequisitos);
         if (ciclo.isPresent()) {
             String cadena = ciclo.get().stream().map(this::etiqueta).collect(Collectors.joining(" → "));

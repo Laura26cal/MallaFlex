@@ -30,6 +30,7 @@ public class MateriaRepository {
             rs.getInt("creditos")
     );
 
+
     public List<Materia> findAll() {
         String sql = "SELECT codigo, nombre, creditos FROM materia";
         return jdbcTemplate.query(sql, rowMapper);
@@ -61,60 +62,67 @@ public class MateriaRepository {
         return jdbcTemplate.update(sql, codigo) > 0;
     }
 
-    // Requisitos
 
-    public List<String> findPrerrequisitosByMateria(String materiaCodigo) {
-        String sql = "SELECT requisito_codigo FROM prerrequisito WHERE materia_codigo = ?";
-        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("requisito_codigo"), materiaCodigo);
+    public List<String> findPrerrequisitosByMateria(String carreraCodigo, String materiaCodigo) {
+        String sql = "SELECT requisito_codigo FROM prerrequisito WHERE carrera_codigo = ? AND materia_codigo = ?";
+        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("requisito_codigo"),
+                carreraCodigo, materiaCodigo);
     }
 
-    public List<String> findCorrequisitosByMateria(String materiaCodigo) {
-        String sql = "SELECT correquisito_codigo FROM correquisito WHERE materia_codigo = ?";
-        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("correquisito_codigo"), materiaCodigo);
+    public List<String> findCorrequisitosByMateria(String carreraCodigo, String materiaCodigo) {
+        String sql = "SELECT correquisito_codigo FROM correquisito WHERE carrera_codigo = ? AND materia_codigo = ?";
+        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("correquisito_codigo"),
+                carreraCodigo, materiaCodigo);
     }
 
-    // cambiar los prerrqsuisitos
     @Transactional
-    public void replacePrerrequisitos(String materiaCodigo, List<String> requisitos) {
-        jdbcTemplate.update("DELETE FROM prerrequisito WHERE materia_codigo = ?", materiaCodigo);
+    public void replacePrerrequisitos(String carreraCodigo, String materiaCodigo, List<String> requisitos) {
+        jdbcTemplate.update("DELETE FROM prerrequisito WHERE carrera_codigo = ? AND materia_codigo = ?",
+                carreraCodigo, materiaCodigo);
         List<Object[]> filas = requisitos.stream()
                 .distinct()
-                .map(r -> new Object[]{materiaCodigo, r})
+                .map(r -> new Object[]{carreraCodigo, materiaCodigo, r})
                 .toList();
         if (!filas.isEmpty()) {
             jdbcTemplate.batchUpdate(
-                    "INSERT INTO prerrequisito (materia_codigo, requisito_codigo) VALUES (?, ?)", filas);
+                    "INSERT INTO prerrequisito (carrera_codigo, materia_codigo, requisito_codigo) VALUES (?, ?, ?)",
+                    filas);
         }
     }
 
-    // cambiar los corrqsuisitos
     @Transactional
-    public void replaceCorrequisitos(String materiaCodigo, List<String> correquisitos) {
-        jdbcTemplate.update("DELETE FROM correquisito WHERE materia_codigo = ?", materiaCodigo);
+    public void replaceCorrequisitos(String carreraCodigo, String materiaCodigo, List<String> correquisitos) {
+        jdbcTemplate.update("DELETE FROM correquisito WHERE carrera_codigo = ? AND materia_codigo = ?",
+                carreraCodigo, materiaCodigo);
         List<Object[]> filas = correquisitos.stream()
                 .distinct()
-                .map(r -> new Object[]{materiaCodigo, r})
+                .map(r -> new Object[]{carreraCodigo, materiaCodigo, r})
                 .toList();
         if (!filas.isEmpty()) {
             jdbcTemplate.batchUpdate(
-                    "INSERT INTO correquisito (materia_codigo, correquisito_codigo) VALUES (?, ?)", filas);
+                    "INSERT INTO correquisito (carrera_codigo, materia_codigo, correquisito_codigo) VALUES (?, ?, ?)",
+                    filas);
         }
     }
 
-    // grafo de prerrequisitos: materia -> sus requisitos
-    public Map<String, List<String>> findGrafoPrerrequisitos() {
+    public Map<String, List<String>> findGrafoPrerrequisitos(String carreraCodigo) {
         Map<String, List<String>> grafo = new HashMap<>();
-        jdbcTemplate.query("SELECT materia_codigo, requisito_codigo FROM prerrequisito",
+        jdbcTemplate.query("SELECT materia_codigo, requisito_codigo FROM prerrequisito WHERE carrera_codigo = ?",
                 (RowCallbackHandler) rs -> grafo
                         .computeIfAbsent(rs.getString("materia_codigo"), k -> new ArrayList<>())
-                        .add(rs.getString("requisito_codigo")));
+                        .add(rs.getString("requisito_codigo")),
+                carreraCodigo);
         return grafo;
     }
 
-    // materias que tienen a este como prerrequisito
-    public List<String> findMateriasQueRequieren(String requisitoCodigo) {
-        String sql = "SELECT materia_codigo FROM prerrequisito WHERE requisito_codigo = ?";
-        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("materia_codigo"), requisitoCodigo);
+    public List<String> findMateriasQueRequieren(String carreraCodigo, String requisitoCodigo) {
+        String sql = "SELECT materia_codigo FROM prerrequisito WHERE carrera_codigo = ? AND requisito_codigo = ?";
+        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("materia_codigo"),
+                carreraCodigo, requisitoCodigo);
     }
 
+    public List<String> findMateriasQueRequieren(String requisitoCodigo) {
+        String sql = "SELECT DISTINCT materia_codigo FROM prerrequisito WHERE requisito_codigo = ?";
+        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("materia_codigo"), requisitoCodigo);
+    }
 }

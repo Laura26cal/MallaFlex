@@ -1,12 +1,21 @@
 package com.mallaflex.service;
-  import com.mallaflex.entity.*;
-  import com.mallaflex.repository.*;
-  import com.mallaflex.exception.RecursoNoEncontradoException;
   import java.util.List;
   import java.util.Map;
   import java.util.TreeMap;
   import java.util.stream.Collectors;
+
   import org.springframework.stereotype.Service;
+
+  import com.mallaflex.entity.Carrera;
+  import com.mallaflex.entity.MallaCarrera;
+  import com.mallaflex.entity.MallaSemestre;
+import com.mallaflex.entity.Materia;
+import com.mallaflex.entity.MateriaDetalle;
+import com.mallaflex.entity.MateriaMalla;
+import com.mallaflex.exception.RecursoNoEncontradoException;
+import com.mallaflex.repository.CarreraRepository;
+import com.mallaflex.repository.MallaRepository;
+import com.mallaflex.repository.MateriaRepository;
 
 
 @Service 
@@ -53,26 +62,22 @@ public Materia obtenerMateriaBasica(String codigo) {
             "Materia no encontrada: " + codigo));
 }
 
-public List<String> obtenerPrerrequisitos(String materiaCodigo) {
-    obtenerMateriaBasica(materiaCodigo);   // valida que exista
-    return materiaRepo.findPrerrequisitosByMateria(materiaCodigo);
+public List<String> obtenerPrerrequisitos(String carreraCodigo, String materiaCodigo) {
+    obtenerMateriaBasica(materiaCodigo); 
+    return materiaRepo.findPrerrequisitosByMateria(carreraCodigo, materiaCodigo);
 }
 
-public List<String> obtenerCorrequisitos(String materiaCodigo) {
-    obtenerMateriaBasica(materiaCodigo);   // valida que exista
-    return materiaRepo.findCorrequisitosByMateria(materiaCodigo);
+public List<String> obtenerCorrequisitos(String carreraCodigo, String materiaCodigo) {
+    obtenerMateriaBasica(materiaCodigo); 
+    return materiaRepo.findCorrequisitosByMateria(carreraCodigo, materiaCodigo);
 }
 
-private MateriaDetalle construirDetalle(MateriaMalla m) {
+private MateriaDetalle construirDetalle(String carreraCodigo, MateriaMalla m) {
     return new MateriaDetalle(
-        m.codigo(),
-        m.nombre(),
-        m.creditos(),
-        m.tipologia(),
-        m.semestreSugerido(),
-        m.requiereMallaCompleta(),
-        materiaRepo.findPrerrequisitosByMateria(m.codigo()),
-        materiaRepo.findCorrequisitosByMateria(m.codigo()));
+        m.codigo(), m.nombre(), m.creditos(), m.tipologia(),
+        m.semestreSugerido(), m.requiereMallaCompleta(),
+        materiaRepo.findPrerrequisitosByMateria(carreraCodigo, m.codigo()),
+        materiaRepo.findCorrequisitosByMateria(carreraCodigo, m.codigo()));
 }
 
 public MallaCarrera obtenerMalla(String carreraCodigo) {
@@ -80,7 +85,7 @@ public MallaCarrera obtenerMalla(String carreraCodigo) {
 
     Map<Integer, List<MateriaDetalle>> porSemestre =
         mallaRepo.findMateriasByCarrera(carreraCodigo).stream()
-            .map(this::construirDetalle)
+            .map(m -> construirDetalle(carreraCodigo, m))
             .collect(Collectors.groupingBy(
                 d -> d.semestreSugerido() == null ? 0 : d.semestreSugerido(),
                 TreeMap::new,
@@ -103,7 +108,7 @@ public MateriaDetalle obtenerMateria(String carreraCodigo, String materiaCodigo)
     return mallaRepo.findMateriasByCarrera(carreraCodigo).stream()
         .filter(m -> m.codigo().equals(materiaCodigo))
         .findFirst()
-        .map(this::construirDetalle)
+        .map(m -> construirDetalle(carreraCodigo, m))
         .orElseThrow(() -> new RecursoNoEncontradoException(
             "La materia " + materiaCodigo + " no está en la carrera " + carreraCodigo));
 }

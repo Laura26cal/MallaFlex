@@ -61,7 +61,7 @@ public class HistoriaService {
     }
 
     public void actualizarRegistro(Long usuarioId, String materiaCodigo, Integer matricula, Double nota) {
-        validarUsuario(usuarioId);
+        Usuario usuario = validarUsuario(usuarioId);
         Materia materia = consulta.obtenerMateriaBasica(materiaCodigo);
         validarMatricula(matricula);
         validarNota(nota);
@@ -72,12 +72,12 @@ public class HistoriaService {
                 .findFirst()
                 .orElseThrow(() -> new RecursoNoEncontradoException("No hay un registro de la materia "
                         + materiaCodigo + " con la matrícula " + matricula + "."));
-                        
+
         int ultimaMatricula = intentos.stream()
                 .mapToInt(HistoriaAcademica::numeroMatricula)
                 .max()
                 .orElse(matricula);
-                
+
         if (matricula < ultimaMatricula) {
             throw new ReglaNegocioException("Solo puedes actualizar el ultimo intento registrado (matricula "
                         + ultimaMatricula + ") de " + materia.nombre() + ".");
@@ -85,7 +85,7 @@ public class HistoriaService {
 
         String nuevoEstado = calcularEstado(nota);
         if("APROBADA".equals(actual.estado()) && !"APROBADA".equals(nuevoEstado)) {
-            validarHistoria(usuarioId, materia);
+            validarHistoria(usuarioId, usuario.carreraCodigo(), materia);
         }
 
         if (!repo.update(usuarioId, materiaCodigo, matricula, nota, nuevoEstado)) {
@@ -95,7 +95,7 @@ public class HistoriaService {
     }
 
     public void eliminarRegistro(Long usuarioId, String materiaCodigo) {
-        validarUsuario(usuarioId);
+        Usuario usuario = validarUsuario(usuarioId);
         Materia materia = consulta.obtenerMateriaBasica(materiaCodigo);
 
         List<HistoriaAcademica> intentos = obtenerIntentosMateria(usuarioId, materiaCodigo);
@@ -109,7 +109,7 @@ public class HistoriaService {
                 .orElseThrow();
 
         if ("APROBADA".equals(ultimo.estado())) {
-            validarHistoria(usuarioId, materia);
+            validarHistoria(usuarioId, usuario.carreraCodigo(), materia);
         }
 
         if (!repo.deleteUltimoIntento(usuarioId, materiaCodigo)) {
@@ -135,6 +135,7 @@ public class HistoriaService {
             throw new ReglaNegocioException("La materia " + materia.nombre() + " no pertenece a la carrera del estudiante.");
         }
     }
+
     private void validarNuevoIntento(Materia materia, Integer matricula, List<HistoriaAcademica> intentosPrevios) {
         if (intentosPrevios.isEmpty()) {
             if(matricula != 1) {
@@ -156,25 +157,30 @@ public class HistoriaService {
                     + " debe ser la número " + matriculaEsperada + ".");
         }
     }
-    private void validarHistoria(Long usuarioId, Materia materia) {
+
+    // Revisa que ninguna materia de la historia del estudiante dependa (en SU carrera) de la que se modifica
+    private void validarHistoria(Long usuarioId, String carreraCodigo, Materia materia) {
         List<HistoriaAcademica> historia = repo.findByUsuarioId(usuarioId);
         for (HistoriaAcademica h : historia) {
             if (materia.codigo().equals(h.materiaCodigo())) {
                 continue;
             }
-            List<String> prerrequisitos = mallaRepository.findPrerrequisitosByMateria(h.materiaCodigo());
-            if(prerrequisitos.contains(materia.codigo())){
+            List<String> prerrequisitos =
+                    mallaRepository.findPrerrequisitosByMateria(carreraCodigo, h.materiaCodigo());
+            if (prerrequisitos.contains(materia.codigo())) {
                 Materia dependiente = consulta.obtenerMateriaBasica(h.materiaCodigo());
                 throw new ReglaNegocioException("No puedes modificar la historia académica de " + materia.nombre()
                         + " porque " + dependiente.nombre() + " depende de ella y aún no está aprobada.");
             }
         }
     }
+
     private List<HistoriaAcademica> obtenerIntentosMateria(Long usuarioId, String materiaCodigo) {
         return repo.findByUsuarioId(usuarioId).stream()
                 .filter(h -> h.materiaCodigo().equals(materiaCodigo))
                 .toList();
     }
+
     private String calcularEstado(Double nota) {
         return nota == null ? "EN_CURSO" : (nota >= 3.0 ? "APROBADA" : "PERDIDA");
     }

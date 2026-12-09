@@ -17,15 +17,15 @@ public interface ICatalogoAdmin {
 
     // materias
 
-    Materia crearMateria(Materia materia, List<String> prerrequisitos, List<String> correquisitos);
+    Materia crearMateria(Materia materia);
 
     Materia actualizarMateria(Materia materia);
 
     void eliminarMateria(String codigo);
 
-    void reemplazarPrerrequisitos(String materiaCodigo, List<String> prerrequisitos);
+    void reemplazarPrerrequisitos(String carreraCodigo, String materiaCodigo, List<String> prerrequisitos);
 
-    void reemplazarCorrequisitos(String materiaCodigo, List<String> correquisitos);
+    void reemplazarCorrequisitos(String carreraCodigo, String materiaCodigo, List<String> correquisitos);
 
     void reemplazarOpciones(String materiaCodigo, List<String> opciones);
 

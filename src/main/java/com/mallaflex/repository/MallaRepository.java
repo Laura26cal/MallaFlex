@@ -29,7 +29,7 @@ public class MallaRepository {
 
     public List<MateriaMalla> findMateriasByCarrera(String carreraCodigo) {
         String sql = """
-            SELECT m.codigo, m.nombre, m.creditos, 
+            SELECT m.codigo, m.nombre, m.creditos,
                    cm.tipologia, cm.semestre_sugerido, cm.requiere_malla_completa
             FROM carrera_materia cm
             JOIN materia m ON cm.materia_codigo = m.codigo
@@ -67,26 +67,28 @@ public class MallaRepository {
                 requiereMallaCompleta ? 1 : 0);
     }
 
+    public boolean updateMateria(String carreraCodigo, String materiaCodigo, String tipologia,
+                                 Integer semestreSugerido, boolean requiereMallaCompleta) {
+        String sql = "UPDATE carrera_materia SET tipologia = ?, semestre_sugerido = ?, "
+                + "requiere_malla_completa = ? WHERE carrera_codigo = ? AND materia_codigo = ?";
+        return jdbcTemplate.update(sql, tipologia, semestreSugerido, requiereMallaCompleta ? 1 : 0,
+                carreraCodigo, materiaCodigo) > 0;
+    }
+
     public boolean removeMateria(String carreraCodigo, String materiaCodigo) {
         String sql = "DELETE FROM carrera_materia WHERE carrera_codigo = ? AND materia_codigo = ?";
         return jdbcTemplate.update(sql, carreraCodigo, materiaCodigo) > 0;
     }
 
-    public List<String> findPrerrequisitosByMateria(String materiaCodigo) {
-        String sql = "SELECT requisito_codigo FROM prerrequisito WHERE materia_codigo = ?";
-        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("requisito_codigo"), materiaCodigo);
-    }
-    
-    public List<String> findCorrequisitosByMateria(String materiaCodigo) {
-        String sql = "SELECT correquisito_codigo FROM correquisito WHERE materia_codigo = ?";
-        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("correquisito_codigo"), materiaCodigo);
+    public List<String> findPrerrequisitosByMateria(String carreraCodigo, String materiaCodigo) {
+        String sql = "SELECT requisito_codigo FROM prerrequisito WHERE carrera_codigo = ? AND materia_codigo = ?";
+        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("requisito_codigo"),
+                carreraCodigo, materiaCodigo);
     }
 
-    public boolean updateMateria(String carreraCodigo, String materiaCodigo, String tipologia, Integer semestreSugerido, boolean requiereMallaCompleta) {
-        String sql = "UPDATE carrera_materia SET tipologia = ?, semestre_sugerido = ?, "+ "requiere_malla_completa = ? WHERE carrera_codigo = ? AND materia_codigo = ?";
-        return jdbcTemplate.update(sql, tipologia, semestreSugerido, requiereMallaCompleta ? 1 : 0, carreraCodigo, materiaCodigo) > 0;
+    public List<String> findCorrequisitosByMateria(String carreraCodigo, String materiaCodigo) {
+        String sql = "SELECT correquisito_codigo FROM correquisito WHERE carrera_codigo = ? AND materia_codigo = ?";
+        return jdbcTemplate.query(sql, (rs, rowNum) -> rs.getString("correquisito_codigo"),
+                carreraCodigo, materiaCodigo);
     }
-
-    
-
 }
