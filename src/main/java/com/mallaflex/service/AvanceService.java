@@ -12,11 +12,13 @@ import org.springframework.stereotype.Service;
 
 import com.mallaflex.entity.Carrera;
 import com.mallaflex.entity.HistoriaAcademica;
+import com.mallaflex.entity.LibreEleccion;
 import com.mallaflex.entity.MallaCarrera;
 import com.mallaflex.entity.MateriaDetalle;
 import com.mallaflex.entity.ResumenAcademico;
 import com.mallaflex.entity.ResumenTipologia;
 import com.mallaflex.repository.HistoriaAcademicaRepository;
+import com.mallaflex.repository.LibreEleccionRepository;
 
 @Service
 public class AvanceService {
@@ -24,15 +26,18 @@ public class AvanceService {
     private final CatalogoConsultaService catalogo;
     private final EstadosMallaService estadosService;
     private final HistoriaAcademicaRepository historiaRepo;
+    private final LibreEleccionRepository libreRepo;
     private final RutaService rutaService;
 
     public AvanceService(CatalogoConsultaService catalogo,
                          EstadosMallaService estadosService,
                          HistoriaAcademicaRepository historiaRepo,
+                         LibreEleccionRepository libreRepo,
                          RutaService rutaService) {
         this.catalogo = catalogo;
         this.estadosService = estadosService;
         this.historiaRepo = historiaRepo;
+        this.libreRepo = libreRepo;
         this.rutaService = rutaService;
     }
 
@@ -41,44 +46,64 @@ public class AvanceService {
         MallaCarrera malla = catalogo.obtenerMalla(carreraCodigo);
         Carrera carrera = malla.carrera();
 
-        // Estado por materia (APROBADA, EN_CURSO, PERDIDA, DESBLOQUEADA, BLOQUEADA)
         Map<String, String> estados = estadosService.estadosMalla(usuarioId, carreraCodigo);
 
-        // Todas las materias de la malla (incluye nivelación con nota numérica para el PAPA)
         List<MateriaDetalle> todasLasMaterias = malla.semestres().stream()
             .flatMap(s -> s.materias().stream())
             .toList();
 
-        // Materias que cuentan para avance y créditos de carrera (excluye nivelación)
         List<MateriaDetalle> materias = todasLasMaterias.stream()
             .filter(m -> !esNivelacion(m.tipologia()))
             .toList();
 
-        // Contadores
         int aprobadas = 0, cursando = 0, perdidas = 0, creditosAprobados = 0;
         for (MateriaDetalle m : materias) {
             String e = estados.get(m.codigo());
-            if ("APROBADA".equals(e)) { 
-                aprobadas++; creditosAprobados += m.creditos(); 
-            } else if ("EN_CURSO".equals(e)) cursando++;
-            else if ("PERDIDA".equals(e)) perdidas++;
+            if ("APROBADA".equals(e)) {
+                aprobadas++;
+                creditosAprobados += m.creditos();
+            } else if ("EN_CURSO".equals(e)) {
+                cursando++;
+            } else if ("PERDIDA".equals(e)) {
+                perdidas++;
+            }
         }
 
+        // Sumar materias de Libre Elección registradas manualmente
+        List<LibreEleccion> libres = libreRepo.findByUsuarioId(usuarioId);
+        int creditosLibreAprobados = 0;
+        int libresAprobadas = 0, libresCursando = 0;
+        for (LibreEleccion le : libres) {
+            if ("APROBADA".equals(le.estado())) {
+                aprobadas++;
+                libresAprobadas++;
+                creditosLibreAprobados += le.creditos();
+            } else if ("EN_CURSO".equals(le.estado())) {
+                cursando++;
+                libresCursando++;
+            } else if ("PERDIDA".equals(le.estado())) {
+                perdidas++;
+            }
+        }
+
+        // Tope de créditos de libre elección que cuentan para el grado
+        int topeLibre = carrera.creditosLibreEleccion() == null ? 0 : carrera.creditosLibreEleccion();
+        creditosAprobados += Math.min(creditosLibreAprobados, topeLibre);
+
         double progreso = carrera.creditosTotales() > 0
-            ? creditosAprobados * 100.0 / carrera.creditosTotales() : 0.0;
+            ? Math.min(100.0, creditosAprobados * 100.0 / carrera.creditosTotales()) : 0.0;
 
         Integer semestreGraduacion = rutaService.calcularRuta(usuarioId, carreraCodigo).semestreGraduacion();
 
         return new ResumenAcademico(
-            calcularPapa(usuarioId, todasLasMaterias),
+            calcularPapa(usuarioId, todasLasMaterias, libres),
             aprobadas, cursando, perdidas, creditosAprobados,
             progreso,
-            semestreGraduacion, 
-            resumenPorTipologia(materias, estados));
+            semestreGraduacion,
+            resumenPorTipologia(materias, estados, libresAprobadas, libresCursando));
     }
 
-    // PAPA = suma(nota * creditos) / suma(creditos), contando TODOS los intentos con nota numérica
-    private Double calcularPapa(Long usuarioId, List<MateriaDetalle> materiasMalla) {
+    private Double calcularPapa(Long usuarioId, List<MateriaDetalle> materiasMalla, List<LibreEleccion> libres) {
         Map<String, Integer> creditos = materiasMalla.stream()
             .filter(m -> m.creditos() > 0)
             .collect(Collectors.toMap(MateriaDetalle::codigo, MateriaDetalle::creditos, (a, b) -> a));
@@ -87,19 +112,25 @@ public class AvanceService {
         int totalCreditos = 0;
 
         for (HistoriaAcademica h : historiaRepo.findByUsuarioId(usuarioId)) {
-            // Ignora registros sin nota (EN_CURSO, AP, NP) o materias fuera de la malla
             if (h.nota() == null || !creditos.containsKey(h.materiaCodigo())) continue;
-
             int cr = creditos.get(h.materiaCodigo());
             suma += h.nota() * cr;
             totalCreditos += cr;
+        }
+
+        for (LibreEleccion le : libres) {
+            if (le.nota() == null || le.creditos() == null || le.creditos() <= 0) continue;
+            suma += le.nota() * le.creditos();
+            totalCreditos += le.creditos();
         }
 
         return totalCreditos == 0 ? null : suma / totalCreditos;
     }
 
     private List<ResumenTipologia> resumenPorTipologia(List<MateriaDetalle> materias,
-                                                       Map<String, String> estados) {
+                                                       Map<String, String> estados,
+                                                       int libresAprobadas,
+                                                       int libresCursando) {
         Map<String, List<MateriaDetalle>> porTipologia = materias.stream()
             .collect(Collectors.groupingBy(
                 m -> m.tipologia() == null ? "SIN_TIPOLOGIA" : m.tipologia(),
@@ -116,6 +147,11 @@ public class AvanceService {
             resultado.add(new ResumenTipologia(tip, lista.size(), apr,
                 lista.size() - apr - cur, cur));
         });
+
+        if (libresAprobadas > 0 || libresCursando > 0) {
+            resultado.add(new ResumenTipologia("L", libresAprobadas + libresCursando,
+                libresAprobadas, 0, libresCursando));
+        }
         return resultado;
     }
 

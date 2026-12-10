@@ -40,9 +40,10 @@
                 </div>
             </div>
 
+            <!-- FORMULARIO MATERIAS DEL PLAN DE ESTUDIOS -->
             <div class="card">
                 <h3>Registrar materia cursada</h3>
-                
+
                 <form th:action="@{/historia}" method="post" class="form-historia">
                     <div class="campo ancho">
                         <label>Materia</label>
@@ -68,13 +69,57 @@
                         </select>
                     </div>
 
-                    <div class="campo"> 
+                    <div class="campo">
                         <label>Matrícula n.º</label>
                         <input type="number" name="matricula" min="1" placeholder="1" required>
                     </div>
 
                     <button type="submit">Guardar</button>
                 </form>
+            </div>
+
+            <!-- FORMULARIO NUEVA MATERIA DE LIBRE ELECCIÓN (TIPO L) -->
+            <div class="card">
+                <h3>Registrar nueva materia de libre elección</h3>
+                <p class="sub">Si la asignatura de libre elección no está en el listado superior, créala aquí.</p>
+
+                <form th:action="@{/historia/libre}" method="post" class="form-historia">
+                    <div class="campo ancho">
+                        <label>Nombre de la asignatura</label>
+                        <input type="text" name="nombre" placeholder="Ej. Introducción a la Astronomía" required>
+                    </div>
+
+                    <div class="campo">
+                        <label>Créditos</label>
+                        <input type="number" name="creditos" min="1" max="12" placeholder="3" required>
+                    </div>
+
+                    <div class="campo">
+                        <label>Nota (0.0 a 5.0)</label>
+                        <input type="number" name="nota" step="0.1" min="0" max="5" placeholder="4.2">
+                    </div>
+
+                    <div class="campo">
+                        <label>Estado (si no lleva nota)</label>
+                        <select name="estado">
+                            <option value="EN_CURSO" selected>En curso</option>
+                            <option value="AP">Aprobada (AP)</option>
+                            <option value="NP">No aprobada (NP)</option>
+                        </select>
+                    </div>
+
+                    <div class="campo">
+                        <label>Matrícula n.º</label>
+                        <input type="number" name="matricula" min="1" placeholder="1" required>
+                    </div>
+
+                    <button type="submit">Agregar libre</button>
+                </form>
+            </div>
+
+            <!-- TABLA UNIFICADA DE HISTORIA ACADÉMICA -->
+            <div class="card">
+                <h3>Materias registradas</h3>
 
                 <div class="card tabla historia">
                     <table>
@@ -88,6 +133,7 @@
                                 <th>Acciones</th>
                             </tr>
                         </thead>
+
                         <tbody>
                             <tr th:each="f : ${filas}">
                                 <td th:text="${f.nombre + ' (' + f.codigo + ')'}">Materia</td>
@@ -99,7 +145,6 @@
                                         th:classappend="${f.estado == 'APROBADA' ? 'aprobada' : (f.estado == 'PERDIDA' ? 'reprobada' : 'encurso')}"
                                         th:text="${f.estado == 'APROBADA' ? 'Aprobada' : (f.estado == 'PERDIDA' ? 'Reprobada' : 'En curso')}">Aprobada</span>
                                 </td>
-                                
                                 <td>
                                     <div class="acciones" th:if="${f.ultimo}">
                                         <form method="post" th:action="@{/historia/editar}" class="form-historia">
@@ -120,6 +165,33 @@
                                             <button type="submit" class="icono peligro" title="Eliminar" aria-label="Eliminar">🗑️</button>
                                         </form>
                                     </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- NIVELACIONES ASIGNADAS POR ADMINISTRACIÓN (SOLO LECTURA) -->
+            <div class="card" th:if="${!#lists.isEmpty(nivelacionesUsuario)}">
+                <h3>Materias de nivelación asignadas</h3>
+                <p class="sub">Asignadas por administración según tu resultado de admisión. Regístralas arriba cuando las curses.</p>
+
+                <div class="card tabla historia">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="nu : ${nivelacionesUsuario}">
+                                <td th:text="${nu.materiaCodigo}">1000001</td>
+                                <td>
+                                    <span class="etiqueta"
+                                          th:classappend="${nu.estado == 'CUMPLIDA' ? 'aprobada' : 'encurso'}"
+                                          th:text="${nu.estado}">PENDIENTE</span>
                                 </td>
                             </tr>
                         </tbody>

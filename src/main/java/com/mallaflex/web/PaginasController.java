@@ -20,24 +20,30 @@ import com.mallaflex.service.AvanceService;
 import com.mallaflex.service.CatalogoConsultaService;
 import com.mallaflex.service.EstadosMallaService;
 import com.mallaflex.service.HistoriaService;
+import com.mallaflex.service.NivelacionService;
 import com.mallaflex.service.RutaService;
 
 import jakarta.servlet.http.HttpSession;
 
 @Controller
-public class PaginasController {   
+public class PaginasController {
 
     private final CatalogoConsultaService consulta;
     private final HistoriaService historiaService;
+    private final NivelacionService nivelacionService;
     private final EstadosMallaService estadosService;
     private final AvanceService avanceService;
     private final RutaService rutaService;
 
-    public PaginasController(CatalogoConsultaService consulta, HistoriaService historiaService,
-                            EstadosMallaService estadosService, AvanceService avanceService,
-                            RutaService rutaService) {
+    public PaginasController(CatalogoConsultaService consulta,
+                             HistoriaService historiaService,
+                             NivelacionService nivelacionService,
+                             EstadosMallaService estadosService,
+                             AvanceService avanceService,
+                             RutaService rutaService) {
         this.consulta = consulta;
         this.historiaService = historiaService;
+        this.nivelacionService = nivelacionService;
         this.estadosService = estadosService;
         this.avanceService = avanceService;
         this.rutaService = rutaService;
@@ -73,41 +79,57 @@ public class PaginasController {
     @GetMapping("/historia")
     public String historia(HttpSession session, Model model) {
         Usuario usuario = usuarioEnSesion(session);
-        if (usuario == null) {
-            return "redirect:/login";
-        }
-        cargarDatosSesion(model, usuario);
-        model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), resolverCarrera(usuario)));
-        model.addAttribute("materias", consulta.listarMaterias());
+        if (usuario == null) return "redirect:/login";
 
+        String carreraCodigo = resolverCarrera(usuario);
+        cargarDatosSesion(model, usuario);
+        model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), carreraCodigo));
+
+        // Catálogo para el selector superior (excluye las electivas creadas dinámicamente con prefijo LE-)
+        List<Materia> materiasCatalogo = consulta.listarMaterias().stream()
+            .filter(m -> m.codigo() != null
+                    && !m.codigo().startsWith("LE-")
+                    && !"LIBRE-ELECCION".equalsIgnoreCase(m.codigo()))
+            .toList();
+        model.addAttribute("materias", materiasCatalogo);
+
+        // Lista unificada: incluye materias de malla, Cátedra de Inducción (tipo L) y electivas nuevas (LE-*)
         List<HistoriaAcademica> historia = historiaService.listarHistoria(usuario.id());
-        // última matrícula de cada materia: solo ese intento se puede editar o eliminar
         Map<String, Integer> ultimaMatricula = historia.stream().collect(
             Collectors.toMap(HistoriaAcademica::materiaCodigo, HistoriaAcademica::numeroMatricula, Math::max));
 
-        model.addAttribute("filas", historia.stream()
+        List<FilaHistoria> filas = historia.stream()
             .map(h -> {
                 Materia m = consulta.obtenerMateriaBasica(h.materiaCodigo());
                 boolean ultimo = h.numeroMatricula().equals(ultimaMatricula.get(h.materiaCodigo()));
                 return new FilaHistoria(m.nombre(), m.codigo(), m.creditos(),
                         h.numeroMatricula(), h.nota(), h.estado(), ultimo);
             })
-            .toList());
+            .toList();
+        model.addAttribute("filas", filas);
+
+        // Nivelaciones asignadas por el ADMIN (solo lectura para el estudiante)
+        model.addAttribute("nivelacionesUsuario", nivelacionService.listarRequeridas(usuario.id()));
+
         return "historia";
     }
 
     @PostMapping("/historia")
     public String guardarHistoria(@RequestParam String materiaCodigo,
-                                @RequestParam(required = false) Double nota,
-                                @RequestParam(required = false) String estado,
-                                @RequestParam Integer matricula,
-                                HttpSession session, RedirectAttributes flash) {
+                                  @RequestParam(required = false) Double nota,
+                                  @RequestParam(required = false) String estado,
+                                  @RequestParam Integer matricula,
+                                  HttpSession session, RedirectAttributes flash) {
         Usuario usuario = usuarioEnSesion(session);
-        if (usuario == null) {
-            return "redirect:/login";
-        }
+        if (usuario == null) return "redirect:/login";
         try {
             historiaService.registrarMateria(usuario.id(), materiaCodigo, matricula, nota, estado);
+            if ((nota != null && nota >= 3.0) || "AP".equalsIgnoreCase(estado)) {
+                try {
+                    nivelacionService.marcarCumplida(usuario.id(), materiaCodigo);
+                } catch (Exception ignored) {
+                }
+            }
             flash.addFlashAttribute("ok", "Materia registrada.");
         } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
             flash.addFlashAttribute("error", e.getMessage());
@@ -117,16 +139,20 @@ public class PaginasController {
 
     @PostMapping("/historia/editar")
     public String editarHistoria(@RequestParam String materiaCodigo,
-                                @RequestParam Integer matricula,
-                                @RequestParam(required = false) Double nota,
-                                @RequestParam(required = false) String estado,
-                                HttpSession session, RedirectAttributes flash) {
+                                 @RequestParam Integer matricula,
+                                 @RequestParam(required = false) Double nota,
+                                 @RequestParam(required = false) String estado,
+                                 HttpSession session, RedirectAttributes flash) {
         Usuario usuario = usuarioEnSesion(session);
-        if (usuario == null) {
-            return "redirect:/login";
-        }
+        if (usuario == null) return "redirect:/login";
         try {
             historiaService.actualizarRegistro(usuario.id(), materiaCodigo, matricula, nota, estado);
+            if ((nota != null && nota >= 3.0) || "AP".equalsIgnoreCase(estado)) {
+                try {
+                    nivelacionService.marcarCumplida(usuario.id(), materiaCodigo);
+                } catch (Exception ignored) {
+                }
+            }
             flash.addFlashAttribute("ok", "Registro actualizado.");
         } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
             flash.addFlashAttribute("error", e.getMessage());
@@ -136,14 +162,31 @@ public class PaginasController {
 
     @PostMapping("/historia/eliminar")
     public String eliminarHistoria(@RequestParam String materiaCodigo,
-                                HttpSession session, RedirectAttributes flash) {
+                                   HttpSession session, RedirectAttributes flash) {
         Usuario usuario = usuarioEnSesion(session);
-        if (usuario == null) {
-            return "redirect:/login";
-        }
+        if (usuario == null) return "redirect:/login";
         try {
             historiaService.eliminarRegistro(usuario.id(), materiaCodigo);
             flash.addFlashAttribute("ok", "Registro eliminado.");
+        } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
+            flash.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/historia";
+    }
+
+    // Crea la nueva asignatura de libre elección como tipo "L" (LE-*) y la registra en historia_academica
+    @PostMapping("/historia/libre")
+    public String guardarLibre(@RequestParam String nombre,
+                               @RequestParam Integer creditos,
+                               @RequestParam Integer matricula,
+                               @RequestParam(required = false) Double nota,
+                               @RequestParam(required = false) String estado,
+                               HttpSession session, RedirectAttributes flash) {
+        Usuario usuario = usuarioEnSesion(session);
+        if (usuario == null) return "redirect:/login";
+        try {
+            historiaService.registrarLibreEleccion(usuario.id(), nombre, creditos, matricula, nota, estado);
+            flash.addFlashAttribute("ok", "Materia de libre elección registrada.");
         } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
             flash.addFlashAttribute("error", e.getMessage());
         }
@@ -167,9 +210,11 @@ public class PaginasController {
     private Usuario usuarioEnSesion(HttpSession session) {
         return (Usuario) session.getAttribute("usuario");
     }
+
     private boolean esAdmin(Usuario usuario) {
         return usuario != null && "ADMIN".equals(usuario.rol());
     }
+
     private void cargarDatosSesion(Model model, Usuario usuario) {
         model.addAttribute("usuario", usuario);
         model.addAttribute("esAdmin", esAdmin(usuario));

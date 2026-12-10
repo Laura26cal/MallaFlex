@@ -14,6 +14,7 @@ import com.mallaflex.exception.RecursoNoEncontradoException;
 import com.mallaflex.exception.ReglaNegocioException;
 import com.mallaflex.repository.HistoriaAcademicaRepository;
 import com.mallaflex.repository.MallaRepository;
+import com.mallaflex.repository.MateriaRepository;
 import com.mallaflex.repository.UsuarioRepository;
 
 @Service
@@ -21,13 +22,18 @@ import com.mallaflex.repository.UsuarioRepository;
 public class HistoriaService {
 
     private final HistoriaAcademicaRepository repo;
+    private final MateriaRepository materiaRepository;
     private final CatalogoConsultaService consulta;
     private final UsuarioRepository usuarioRepository;
     private final MallaRepository mallaRepository;
 
-    public HistoriaService(HistoriaAcademicaRepository repo, CatalogoConsultaService consulta,
-                          UsuarioRepository usuarioRepository, MallaRepository mallaRepository) {
+    public HistoriaService(HistoriaAcademicaRepository repo,
+                           MateriaRepository materiaRepository,
+                           CatalogoConsultaService consulta,
+                           UsuarioRepository usuarioRepository,
+                           MallaRepository mallaRepository) {
         this.repo = repo;
+        this.materiaRepository = materiaRepository;
         this.consulta = consulta;
         this.usuarioRepository = usuarioRepository;
         this.mallaRepository = mallaRepository;
@@ -37,6 +43,28 @@ public class HistoriaService {
     public List<HistoriaAcademica> listarHistoria(Long usuarioId) {
         validarUsuario(usuarioId);
         return repo.findByUsuarioId(usuarioId);
+    }
+
+    // Crea la asignatura como tipo "L" (prefijo LE-) y la registra en historia_academica
+    public void registrarLibreEleccion(Long usuarioId, String nombre, Integer creditos, Integer matricula, Double nota, String estado) {
+        Usuario usuario = validarUsuario(usuarioId);
+        if (usuario.carreraCodigo() == null || usuario.carreraCodigo().isBlank()) {
+            throw new ReglaNegocioException("El estudiante no tiene una carrera asignada.");
+        }
+        if (nombre == null || nombre.isBlank()) {
+            throw new ReglaNegocioException("El nombre de la asignatura es obligatorio.");
+        }
+        if (creditos == null || creditos < 1 || creditos > 12) {
+            throw new ReglaNegocioException("Los créditos deben estar entre 1 y 12.");
+        }
+        validarMatricula(matricula);
+        validarNota(nota);
+
+        String codigo = "LE-" + System.currentTimeMillis();
+        materiaRepository.save(new Materia(codigo, nombre.trim(), creditos));
+
+        String estadoFinal = resolverEstado(nota, estado);
+        repo.save(new HistoriaAcademica(null, usuarioId, codigo, matricula, nota, estadoFinal));
     }
 
     // Sobrecarga de compatibilidad cuando no se envía estado explícito
@@ -133,6 +161,10 @@ public class HistoriaService {
         if (carreraUsuario == null || carreraUsuario.isEmpty()) {
             throw new ReglaNegocioException("El estudiante no tiene una carrera asignada. No puede registrar materias.");
         }
+        // Las electivas de libre elección creadas dinámicamente (prefijo LE-) son válidas en cualquier carrera
+        if (materia.codigo() != null && materia.codigo().startsWith("LE-")) {
+            return;
+        }
         if (!mallaRepository.existsMateriaEnCarrera(carreraUsuario, materia.codigo())) {
             throw new ReglaNegocioException("La materia " + materia.nombre() + " no pertenece a la carrera del estudiante.");
         }
@@ -147,7 +179,6 @@ public class HistoriaService {
         }
     }
 
-    // Revisa que ninguna materia de la historia del estudiante dependa (en SU carrera) de la que se modifica
     private void validarHistoria(Long usuarioId, String carreraCodigo, Materia materia) {
         List<HistoriaAcademica> historia = repo.findByUsuarioId(usuarioId);
         for (HistoriaAcademica h : historia) {
