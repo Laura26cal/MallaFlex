@@ -44,8 +44,13 @@ public class AvanceService {
         // Estado por materia (APROBADA, EN_CURSO, PERDIDA, DESBLOQUEADA, BLOQUEADA)
         Map<String, String> estados = estadosService.estadosMalla(usuarioId, carreraCodigo);
 
-        List<MateriaDetalle> materias = malla.semestres().stream()
+        // Todas las materias de la malla (incluye nivelación con nota numérica para el PAPA)
+        List<MateriaDetalle> todasLasMaterias = malla.semestres().stream()
             .flatMap(s -> s.materias().stream())
+            .toList();
+
+        // Materias que cuentan para avance y créditos de carrera (excluye nivelación)
+        List<MateriaDetalle> materias = todasLasMaterias.stream()
             .filter(m -> !esNivelacion(m.tipologia()))
             .toList();
 
@@ -55,7 +60,7 @@ public class AvanceService {
             String e = estados.get(m.codigo());
             if ("APROBADA".equals(e)) { 
                 aprobadas++; creditosAprobados += m.creditos(); 
-            }else if ("EN_CURSO".equals(e)) cursando++;
+            } else if ("EN_CURSO".equals(e)) cursando++;
             else if ("PERDIDA".equals(e)) perdidas++;
         }
 
@@ -65,33 +70,33 @@ public class AvanceService {
         Integer semestreGraduacion = rutaService.calcularRuta(usuarioId, carreraCodigo).semestreGraduacion();
 
         return new ResumenAcademico(
-            calcularPapa(usuarioId, materias),
+            calcularPapa(usuarioId, todasLasMaterias),
             aprobadas, cursando, perdidas, creditosAprobados,
             progreso,
             semestreGraduacion, 
             resumenPorTipologia(materias, estados));
     }
 
-   // PAPA = suma(nota * creditos) / suma(creditos), contando TODOS los intentos de cada materia
-private Double calcularPapa(Long usuarioId, List<MateriaDetalle> materiasMalla) {
-    Map<String, Integer> creditos = materiasMalla.stream()
-        .filter(m -> m.creditos() > 0)
-        .collect(Collectors.toMap(MateriaDetalle::codigo, MateriaDetalle::creditos, (a, b) -> a));
+    // PAPA = suma(nota * creditos) / suma(creditos), contando TODOS los intentos con nota numérica
+    private Double calcularPapa(Long usuarioId, List<MateriaDetalle> materiasMalla) {
+        Map<String, Integer> creditos = materiasMalla.stream()
+            .filter(m -> m.creditos() > 0)
+            .collect(Collectors.toMap(MateriaDetalle::codigo, MateriaDetalle::creditos, (a, b) -> a));
 
-    double suma = 0;
-    int totalCreditos = 0;
+        double suma = 0;
+        int totalCreditos = 0;
 
-    for (HistoriaAcademica h : historiaRepo.findByUsuarioId(usuarioId)) {
-        // Ignora registros sin nota o de materias que no están en la malla
-        if (h.nota() == null || !creditos.containsKey(h.materiaCodigo())) continue;
+        for (HistoriaAcademica h : historiaRepo.findByUsuarioId(usuarioId)) {
+            // Ignora registros sin nota (EN_CURSO, AP, NP) o materias fuera de la malla
+            if (h.nota() == null || !creditos.containsKey(h.materiaCodigo())) continue;
 
-        int cr = creditos.get(h.materiaCodigo());
-        suma += h.nota() * cr;
-        totalCreditos += cr;
+            int cr = creditos.get(h.materiaCodigo());
+            suma += h.nota() * cr;
+            totalCreditos += cr;
+        }
+
+        return totalCreditos == 0 ? null : suma / totalCreditos;
     }
-
-    return totalCreditos == 0 ? null : suma / totalCreditos;
-}
 
     private List<ResumenTipologia> resumenPorTipologia(List<MateriaDetalle> materias,
                                                        Map<String, String> estados) {
@@ -120,6 +125,6 @@ private Double calcularPapa(Long usuarioId, List<MateriaDetalle> materiasMalla) 
             .replaceAll("\\p{M}", "")
             .trim()
             .toUpperCase(Locale.ROOT);
-        return t.contains("NIVELACION");
+        return t.contains("P");
     }
 }

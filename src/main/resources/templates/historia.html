@@ -10,7 +10,6 @@
     <div class="layout">
         <aside th:replace="~{fragments :: sidebar('historia')}"></aside>
 
-
         <main class="contenido">
 
             <header class="top">
@@ -26,7 +25,6 @@
             <div class="alerta ok" th:if="${ok}" th:text="${ok}">Hecho</div>
             <div class="alerta error" th:if="${error}" th:text="${error}">Error</div>
 
-          
             <div class="grid">
                 <div class="card">
                     <p>P.A.P.A.</p>
@@ -45,7 +43,7 @@
             <div class="card">
                 <h3>Registrar materia cursada</h3>
                 
-                <form th:action="@{/historia}" method="post">
+                <form th:action="@{/historia}" method="post" class="form-historia">
                     <div class="campo ancho">
                         <label>Materia</label>
                         <select name="materiaCodigo" required>
@@ -59,6 +57,15 @@
                     <div class="campo">
                         <label>Nota (0.0 a 5.0)</label>
                         <input type="number" name="nota" step="0.1" min="0" max="5" placeholder="3.8">
+                    </div>
+
+                    <div class="campo">
+                        <label>Estado (si no lleva nota)</label>
+                        <select name="estado">
+                            <option value="EN_CURSO" selected>En curso</option>
+                            <option value="AP">Aprobada (AP)</option>
+                            <option value="NP">No aprobada (NP)</option>
+                        </select>
                     </div>
 
                     <div class="campo"> 
@@ -86,7 +93,7 @@
                                 <td th:text="${f.nombre + ' (' + f.codigo + ')'}">Materia</td>
                                 <td th:text="${f.creditos}">3</td>
                                 <td th:text="${f.matricula}">1</td>
-                                <td class="nota" th:text="${f.nota != null ? f.nota : '—'}">3.5</td>
+                                <td class="nota" th:text="${f.nota != null ? f.nota : (f.estado == 'APROBADA' ? 'AP' : (f.estado == 'PERDIDA' ? 'NP' : '—'))}">3.5</td>
                                 <td>
                                     <span class="etiqueta"
                                         th:classappend="${f.estado == 'APROBADA' ? 'aprobada' : (f.estado == 'PERDIDA' ? 'reprobada' : 'encurso')}"
@@ -95,12 +102,17 @@
                                 
                                 <td>
                                     <div class="acciones" th:if="${f.ultimo}">
-                                        <form method="post" th:action="@{/historia/editar}">
+                                        <form method="post" th:action="@{/historia/editar}" class="form-historia">
                                             <input type="hidden" name="materiaCodigo" th:value="${f.codigo}">
                                             <input type="hidden" name="matricula" th:value="${f.matricula}">
                                             <input class="mini" type="number" name="nota" step="0.1" min="0" max="5"
                                                 th:value="${f.nota}" placeholder="Nota" aria-label="Nota">
-                                            <button type="submit" class="icono" title="Guardar nota" aria-label="Guardar nota">💾</button>
+                                            <select class="mini" name="estado" aria-label="Estado">
+                                                <option value="EN_CURSO" th:selected="${f.nota == null and f.estado == 'EN_CURSO'}">En curso</option>
+                                                <option value="AP" th:selected="${f.nota == null and f.estado == 'APROBADA'}">AP</option>
+                                                <option value="NP" th:selected="${f.nota == null and f.estado == 'PERDIDA'}">NP</option>
+                                            </select>
+                                            <button type="submit" class="icono" title="Guardar cambios" aria-label="Guardar cambios">💾</button>
                                         </form>
                                         <form method="post" th:action="@{/historia/eliminar}"
                                             onsubmit="return confirm('¿Eliminar este registro de la historia?');">
@@ -117,5 +129,24 @@
 
         </main>
     </div>
+
+    <script>
+        document.querySelectorAll('.form-historia').forEach(form => {
+            const inputNota = form.querySelector('input[name="nota"]');
+            const selectEstado = form.querySelector('select[name="estado"]');
+            if (!inputNota || !selectEstado) return;
+
+            const sincronizar = () => {
+                if (inputNota.value.trim() !== '') {
+                    selectEstado.disabled = true;
+                } else {
+                    selectEstado.disabled = false;
+                }
+            };
+
+            inputNota.addEventListener('input', sincronizar);
+            sincronizar();
+        });
+    </script>
 </body>
 </html>

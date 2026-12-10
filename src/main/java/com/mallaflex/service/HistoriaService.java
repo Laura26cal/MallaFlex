@@ -2,6 +2,7 @@ package com.mallaflex.service;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,7 +39,12 @@ public class HistoriaService {
         return repo.findByUsuarioId(usuarioId);
     }
 
+    // Sobrecarga de compatibilidad cuando no se envía estado explícito
     public void registrarMateria(Long usuarioId, String materiaCodigo, Integer matricula, Double nota) {
+        registrarMateria(usuarioId, materiaCodigo, matricula, nota, null);
+    }
+
+    public void registrarMateria(Long usuarioId, String materiaCodigo, Integer matricula, Double nota, String estado) {
         Usuario usuario = validarUsuario(usuarioId);
         Materia materia = consulta.obtenerMateriaBasica(materiaCodigo);   // valida que la materia exista
         validarCarrera(usuario, materia);
@@ -47,20 +53,26 @@ public class HistoriaService {
 
         if (repo.existsByUsuarioMateriaMatricula(usuarioId, materiaCodigo, matricula)) {
             throw new ReglaNegocioException("Ya registraste " + materia.nombre()
-                    + " con la matrícula " + matricula + ".");
+                    + " en el semestre " + matricula + ".");
         }
 
-        if (repo.existsAprobada(usuarioId, materiaCodigo)){
+        if (repo.existsAprobada(usuarioId, materiaCodigo)) {
             throw new ReglaNegocioException("Ya aprobaste " + materia.nombre() + ". No puedes registrarla nuevamente.");
         }
 
         List<HistoriaAcademica> intentosPrevios = obtenerIntentosMateria(usuarioId, materiaCodigo);
         validarNuevoIntento(materia, matricula, intentosPrevios);
 
-        repo.save(new HistoriaAcademica(null, usuarioId, materiaCodigo, matricula, nota, calcularEstado(nota)));
+        String estadoFinal = resolverEstado(nota, estado);
+        repo.save(new HistoriaAcademica(null, usuarioId, materiaCodigo, matricula, nota, estadoFinal));
     }
 
+    // Sobrecarga de compatibilidad cuando no se envía estado explícito
     public void actualizarRegistro(Long usuarioId, String materiaCodigo, Integer matricula, Double nota) {
+        actualizarRegistro(usuarioId, materiaCodigo, matricula, nota, null);
+    }
+
+    public void actualizarRegistro(Long usuarioId, String materiaCodigo, Integer matricula, Double nota, String estado) {
         Usuario usuario = validarUsuario(usuarioId);
         Materia materia = consulta.obtenerMateriaBasica(materiaCodigo);
         validarMatricula(matricula);
@@ -71,26 +83,16 @@ public class HistoriaService {
                 .filter(h -> h.numeroMatricula().equals(matricula))
                 .findFirst()
                 .orElseThrow(() -> new RecursoNoEncontradoException("No hay un registro de la materia "
-                        + materiaCodigo + " con la matrícula " + matricula + "."));
+                        + materiaCodigo + " en el semestre " + matricula + "."));
 
-        int ultimaMatricula = intentos.stream()
-                .mapToInt(HistoriaAcademica::numeroMatricula)
-                .max()
-                .orElse(matricula);
-
-        if (matricula < ultimaMatricula) {
-            throw new ReglaNegocioException("Solo puedes actualizar el ultimo intento registrado (matricula "
-                        + ultimaMatricula + ") de " + materia.nombre() + ".");
-        }
-
-        String nuevoEstado = calcularEstado(nota);
-        if("APROBADA".equals(actual.estado()) && !"APROBADA".equals(nuevoEstado)) {
+        String nuevoEstado = resolverEstado(nota, estado);
+        if ("APROBADA".equals(actual.estado()) && !"APROBADA".equals(nuevoEstado)) {
             validarHistoria(usuarioId, usuario.carreraCodigo(), materia);
         }
 
         if (!repo.update(usuarioId, materiaCodigo, matricula, nota, nuevoEstado)) {
             throw new RecursoNoEncontradoException("No hay un registro de la materia "
-                    + materiaCodigo + " con la matrícula " + matricula + ".");
+                    + materiaCodigo + " en el semestre " + matricula + ".");
         }
     }
 
@@ -119,7 +121,7 @@ public class HistoriaService {
     }
 
     private Usuario validarUsuario(Long usuarioId) {
-        if(usuarioId == null) {
+        if (usuarioId == null) {
             throw new ReglaNegocioException("El ID del usuario no puede ser nulo.");
         }
         return usuarioRepository.findById(usuarioId)
@@ -137,24 +139,11 @@ public class HistoriaService {
     }
 
     private void validarNuevoIntento(Materia materia, Integer matricula, List<HistoriaAcademica> intentosPrevios) {
-        if (intentosPrevios.isEmpty()) {
-            if(matricula != 1) {
-                throw new ReglaNegocioException("El primer intento de la materia " + materia.nombre()
-                        + " debe tener matrícula 1.");
-            }
-            return;
-        }
-        HistoriaAcademica ultimo = intentosPrevios.stream()
-                .max(Comparator.comparingInt(HistoriaAcademica::numeroMatricula))
-                .orElseThrow();
-        if("EN_CURSO".equals(ultimo.estado())) {
-            throw new ReglaNegocioException("No puedes registrar un nuevo intento de " + materia.nombre()
-                    + " mientras tengas un intento en curso (matrícula " + ultimo.numeroMatricula() + ").");
-        }
-        int matriculaEsperada = ultimo.numeroMatricula() + 1;
-        if (matricula != matriculaEsperada) {
-            throw new ReglaNegocioException("La siguiente matrícula para " + materia.nombre()
-                    + " debe ser la número " + matriculaEsperada + ".");
+        boolean tieneEnCurso = intentosPrevios.stream()
+                .anyMatch(h -> "EN_CURSO".equals(h.estado()));
+        if (tieneEnCurso) {
+            throw new ReglaNegocioException("No puedes registrar otro intento de " + materia.nombre()
+                    + " mientras tengas uno en curso.");
         }
     }
 
@@ -181,8 +170,20 @@ public class HistoriaService {
                 .toList();
     }
 
-    private String calcularEstado(Double nota) {
-        return nota == null ? "EN_CURSO" : (nota >= 3.0 ? "APROBADA" : "PERDIDA");
+    private String resolverEstado(Double nota, String estado) {
+        if (nota != null) {
+            return nota >= 3.0 ? "APROBADA" : "PERDIDA";
+        }
+        if (estado == null || estado.isBlank()) {
+            return "EN_CURSO";
+        }
+        return switch (estado.trim().toUpperCase(Locale.ROOT)) {
+            case "AP", "APROBADA" -> "APROBADA";
+            case "NP", "PERDIDA"  -> "PERDIDA";
+            case "EN_CURSO"       -> "EN_CURSO";
+            default -> throw new ReglaNegocioException(
+                    "Estado inválido: " + estado + ". Valores permitidos sin nota: EN_CURSO, AP, NP.");
+        };
     }
 
     private void validarNota(Double nota) {
@@ -193,7 +194,7 @@ public class HistoriaService {
 
     private void validarMatricula(Integer matricula) {
         if (matricula == null || matricula < 1) {
-            throw new ReglaNegocioException("La matrícula debe ser 1 o mayor.");
+            throw new ReglaNegocioException("El semestre debe ser 1 o mayor.");
         }
     }
 }
