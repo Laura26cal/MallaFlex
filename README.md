@@ -19,7 +19,6 @@ Java 21 y SQLite.
 |---|---|---|
 | Administrador | admin@mallaflex.com | `Admin2026!` |
 | Estudiante | estudiante@mallaflex.com | `Estudiante2026!` |
-| Estudiante | prueba@unal.edu.co | `prueba` |
 
 ## Equipo
 
