@@ -6,5 +6,6 @@ public record FilaHistoria(
     Integer creditos,
     Integer matricula,
     Double nota,
-    String estado
+    String estado,
+    boolean ultimo
 ) {}

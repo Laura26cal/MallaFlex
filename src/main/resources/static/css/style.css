@@ -366,14 +366,15 @@ td.nota {
     border: 1px solid #b7dbb9;
 }
 
-.cuadro.encurso {
-    background: #fcdde2;
-    border: 1px solid #f5b8c2;
+.cuadro.encurso  { 
+    background: #fdeccb; 
+    border: 1px solid #f3d899; 
 }
 
-.cuadro.perdida {
-    background: #fdeccb;
-    border: 1px solid #f3d899;
+
+.cuadro.perdida  { 
+    background: #fcdde2; 
+    border: 1px solid #f5b8c2; 
 }
 
 .cuadro.desbloqueada {
@@ -429,11 +430,10 @@ td.nota {
     padding-bottom: 12px;
 }
 
-.materia.encurso {
-    background: #fcdde2;
-    border: 1px solid #f5b8c2;
-    color: #c8334f;
-}
+.materia.encurso { 
+    background: #fdeccb; 
+    border: 1px solid #f3d899; 
+    color: #8a6100; }
 
 .materia.bloqueada {
     background: #e8e8e5;
@@ -528,9 +528,9 @@ td.nota {
 }
 
 .materia.perdida {
-    background: #fdeccb;
-    border: 1px solid #f3d899;
-    color: #8a6100;
+    background: #fcdde2;
+    border: 1px solid #f5b8c2;
+    color: #c8334f;
 }
 
 .perfil {

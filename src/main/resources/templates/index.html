@@ -13,15 +13,12 @@
         <main class="contenido">
 
             <header class="top">
-                <h2>Así va tu progreso hasta hoy</h2>
+                <div>
+                    <h2>Así va tu progreso hasta hoy</h2>
+                    <p class="sub" th:text="${malla.carrera.nombre}">Ingeniería de Sistemas y Computación.</p>
+                </div>
 
                 <div class="user">
-                    <select onchange="location.href='/?carrera=' + this.value">
-                        <option th:each="c : ${carreras}"
-                                th:value="${c.codigo}"
-                                th:text="${c.codigo + ' - ' + c.nombre}"
-                                th:selected="${c.codigo == malla.carrera.codigo}">272A - Ingeniería</option>
-                    </select>
                     <div th:replace="~{fragments :: perfil}"></div>
                 </div>
             </header>

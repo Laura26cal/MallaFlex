@@ -23,6 +23,9 @@
                 </div>
             </header>
 
+            <div class="alerta ok" th:if="${ok}" th:text="${ok}">Hecho</div>
+            <div class="alerta error" th:if="${error}" th:text="${error}">Error</div>
+
           
             <div class="grid">
                 <div class="card">
@@ -75,20 +78,38 @@
                                 <th>Matrícula</th>
                                 <th>Nota</th>
                                 <th>Estado</th>
+                                <th>Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr th:each="f : ${filas}">
-                            <td th:text="${f.nombre + ' (' + f.codigo + ')'}">Materia</td>
-                            <td th:text="${f.creditos}">3</td>
-                            <td th:text="${f.matricula}">1</td>
-                            <td class="nota" th:text="${f.nota != null ? f.nota : '—'}">3.5</td>
-                            <td>
-                                <span class="etiqueta"
-                                    th:classappend="${f.estado == 'APROBADA' ? 'aprobada' : (f.estado == 'PERDIDA' ? 'reprobada' : 'encurso')}"
-                                    th:text="${f.estado == 'APROBADA' ? 'Aprobada' : (f.estado == 'PERDIDA' ? 'Reprobada' : 'En curso')}">Aprobada</span>
-                            </td>
-                        </tr>
+                                <td th:text="${f.nombre + ' (' + f.codigo + ')'}">Materia</td>
+                                <td th:text="${f.creditos}">3</td>
+                                <td th:text="${f.matricula}">1</td>
+                                <td class="nota" th:text="${f.nota != null ? f.nota : '—'}">3.5</td>
+                                <td>
+                                    <span class="etiqueta"
+                                        th:classappend="${f.estado == 'APROBADA' ? 'aprobada' : (f.estado == 'PERDIDA' ? 'reprobada' : 'encurso')}"
+                                        th:text="${f.estado == 'APROBADA' ? 'Aprobada' : (f.estado == 'PERDIDA' ? 'Reprobada' : 'En curso')}">Aprobada</span>
+                                </td>
+                                
+                                <td>
+                                    <div class="acciones" th:if="${f.ultimo}">
+                                        <form method="post" th:action="@{/historia/editar}">
+                                            <input type="hidden" name="materiaCodigo" th:value="${f.codigo}">
+                                            <input type="hidden" name="matricula" th:value="${f.matricula}">
+                                            <input class="mini" type="number" name="nota" step="0.1" min="0" max="5"
+                                                th:value="${f.nota}" placeholder="Nota" aria-label="Nota">
+                                            <button type="submit" class="icono" title="Guardar nota" aria-label="Guardar nota">💾</button>
+                                        </form>
+                                        <form method="post" th:action="@{/historia/eliminar}"
+                                            onsubmit="return confirm('¿Eliminar este registro de la historia?');">
+                                            <input type="hidden" name="materiaCodigo" th:value="${f.codigo}">
+                                            <button type="submit" class="icono peligro" title="Eliminar" aria-label="Eliminar">🗑️</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>

@@ -10,13 +10,20 @@ import com.mallaflex.entity.Materia;
 import com.mallaflex.entity.Usuario;
 import com.mallaflex.service.CatalogoConsultaService;
 import com.mallaflex.service.HistoriaService;
-import java.util.Map;
 import com.mallaflex.service.EstadosMallaService;
 import com.mallaflex.service.AvanceService;
 import com.mallaflex.service.RutaService;
-
-
 import jakarta.servlet.http.HttpSession;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import com.mallaflex.entity.HistoriaAcademica;
+import com.mallaflex.exception.RecursoNoEncontradoException;
+import com.mallaflex.exception.ReglaNegocioException;
+
+
 
 @Controller
 public class PaginasController {   
@@ -38,33 +45,29 @@ public class PaginasController {
     }
 
     @GetMapping("/")
-    public String inicio(@RequestParam(required = false) String carrera, HttpSession session, Model model) {
+    public String inicio(HttpSession session, Model model) {
         Usuario usuario = usuarioEnSesion(session);
+        if (usuario == null) return "redirect:/login";
         if (esAdmin(usuario)) return "redirect:/admin/mallas";
-        
-        String codigo = resolverCarrera(carrera, usuario);
+
+        String codigo = resolverCarrera(usuario);
         cargarDatosSesion(model, usuario);
-        model.addAttribute("carreras", consulta.listarCarreras());
         model.addAttribute("malla", consulta.obtenerMalla(codigo));
-        if (usuario != null) {
-            model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
-        }
+        model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
         return "index";
     }
 
     @GetMapping("/malla")
-    public String malla(@RequestParam(required = false) String carrera, HttpSession session, Model model) {
+    public String malla(HttpSession session, Model model) {
         Usuario usuario = usuarioEnSesion(session);
-        String codigo = resolverCarrera(carrera, usuario);
+        if (usuario == null) return "redirect:/login";
+        if (esAdmin(usuario)) return "redirect:/admin/mallas";
+
+        String codigo = resolverCarrera(usuario);
         cargarDatosSesion(model, usuario);
-        model.addAttribute("carreras", consulta.listarCarreras());
         model.addAttribute("malla", consulta.obtenerMalla(codigo));
-        if (usuario != null) {
-            model.addAttribute("estados", estadosService.estadosMalla(usuario.id(), codigo));
-            model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
-        } else {
-            model.addAttribute("estados", Map.<String, String>of());
-        }
+        model.addAttribute("estados", estadosService.estadosMalla(usuario.id(), codigo));
+        model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
         return "malla";
     }
 
@@ -76,42 +79,85 @@ public class PaginasController {
             return "redirect:/login";
         }
         cargarDatosSesion(model, usuario);
-        model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), resolverCarrera(null, usuario)));
+        model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), resolverCarrera(usuario)));
         model.addAttribute("materias", consulta.listarMaterias());
-        model.addAttribute("filas", historiaService.listarHistoria(usuario.id()).stream()
+
+        List<HistoriaAcademica> historia = historiaService.listarHistoria(usuario.id());
+        // última matrícula de cada materia: solo ese intento se puede editar o eliminar
+        Map<String, Integer> ultimaMatricula = historia.stream().collect(
+            Collectors.toMap(HistoriaAcademica::materiaCodigo, HistoriaAcademica::numeroMatricula, Math::max));
+
+        model.addAttribute("filas", historia.stream()
             .map(h -> {
                 Materia m = consulta.obtenerMateriaBasica(h.materiaCodigo());
+                boolean ultimo = h.numeroMatricula().equals(ultimaMatricula.get(h.materiaCodigo()));
                 return new FilaHistoria(m.nombre(), m.codigo(), m.creditos(),
-                                        h.numeroMatricula(), h.nota(), h.estado());
+                        h.numeroMatricula(), h.nota(), h.estado(), ultimo);
             })
             .toList());
-            return "historia";
+        return "historia";
     }
 
     @PostMapping("/historia")
     public String guardarHistoria(@RequestParam String materiaCodigo,
                                 @RequestParam(required = false) Double nota,
                                 @RequestParam Integer matricula,
-                                HttpSession session) {
+                                HttpSession session, RedirectAttributes flash) {
         Usuario usuario = usuarioEnSesion(session);
         if (usuario == null) {
             return "redirect:/login";
         }
-        historiaService.registrarMateria(usuario.id(), materiaCodigo, matricula, nota);
+        try {
+            historiaService.registrarMateria(usuario.id(), materiaCodigo, matricula, nota);
+            flash.addFlashAttribute("ok", "Materia registrada.");
+        } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
+            flash.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/historia";
+    }
+
+    @PostMapping("/historia/editar")
+    public String editarHistoria(@RequestParam String materiaCodigo,
+                                @RequestParam Integer matricula,
+                                @RequestParam(required = false) Double nota,
+                                HttpSession session, RedirectAttributes flash) {
+        Usuario usuario = usuarioEnSesion(session);
+        if (usuario == null) {
+            return "redirect:/login";
+        }
+        try {
+            historiaService.actualizarRegistro(usuario.id(), materiaCodigo, matricula, nota);
+            flash.addFlashAttribute("ok", "Registro actualizado.");
+        } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
+            flash.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/historia";
+    }
+
+    @PostMapping("/historia/eliminar")
+    public String eliminarHistoria(@RequestParam String materiaCodigo,
+                                HttpSession session, RedirectAttributes flash) {
+        Usuario usuario = usuarioEnSesion(session);
+        if (usuario == null) {
+            return "redirect:/login";
+        }
+        try {
+            historiaService.eliminarRegistro(usuario.id(), materiaCodigo);
+            flash.addFlashAttribute("ok", "Registro eliminado.");
+        } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
+            flash.addFlashAttribute("error", e.getMessage());
+        }
         return "redirect:/historia";
     }
 
     @GetMapping("/ruta")
-    public String ruta(@RequestParam(required = false) String carrera, HttpSession session, Model model) {
+    public String ruta(HttpSession session, Model model) {
         Usuario usuario = usuarioEnSesion(session);
-        if (usuario == null) {
-            return "redirect:/login";
-        }
+        if (usuario == null) return "redirect:/login";
         if (esAdmin(usuario)) return "redirect:/admin/mallas";
 
-        String codigo = resolverCarrera(carrera, usuario);
+        String codigo = resolverCarrera(usuario);
         cargarDatosSesion(model, usuario);
-        model.addAttribute("carreras", consulta.listarCarreras());
         model.addAttribute("malla", consulta.obtenerMalla(codigo));
         model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
         model.addAttribute("ruta", rutaService.calcularRuta(usuario.id(), codigo));
@@ -128,10 +174,9 @@ public class PaginasController {
         model.addAttribute("usuario", usuario);
         model.addAttribute("esAdmin", esAdmin(usuario));
     }
-    // si no viene carrera en la URL, usa la primera
-    private String resolverCarrera(String carrera, Usuario usuario) {
-        if (carrera != null && !carrera.isBlank()) return carrera;
-        if (usuario != null && usuario.carreraCodigo() != null && !usuario.carreraCodigo().isBlank()) {
+
+    private String resolverCarrera(Usuario usuario) {
+        if (usuario.carreraCodigo() != null && !usuario.carreraCodigo().isBlank()) {
             return usuario.carreraCodigo();
         }
         return consulta.listarCarreras().get(0).codigo();
