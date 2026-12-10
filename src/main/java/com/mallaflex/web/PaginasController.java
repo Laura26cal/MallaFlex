@@ -1,29 +1,28 @@
 package com.mallaflex.web;
 
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.mallaflex.entity.HistoriaAcademica;
 import com.mallaflex.entity.Materia;
 import com.mallaflex.entity.Usuario;
-import com.mallaflex.service.CatalogoConsultaService;
-import com.mallaflex.service.HistoriaService;
-import com.mallaflex.service.EstadosMallaService;
-import com.mallaflex.service.AvanceService;
-import com.mallaflex.service.RutaService;
-import jakarta.servlet.http.HttpSession;
-
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import com.mallaflex.entity.HistoriaAcademica;
 import com.mallaflex.exception.RecursoNoEncontradoException;
 import com.mallaflex.exception.ReglaNegocioException;
+import com.mallaflex.service.AvanceService;
+import com.mallaflex.service.CatalogoConsultaService;
+import com.mallaflex.service.EstadosMallaService;
+import com.mallaflex.service.HistoriaService;
+import com.mallaflex.service.RutaService;
 
-
+import jakarta.servlet.http.HttpSession;
 
 @Controller
 public class PaginasController {   
@@ -71,8 +70,7 @@ public class PaginasController {
         return "malla";
     }
 
-   
-   @GetMapping("/historia")
+    @GetMapping("/historia")
     public String historia(HttpSession session, Model model) {
         Usuario usuario = usuarioEnSesion(session);
         if (usuario == null) {
@@ -101,6 +99,7 @@ public class PaginasController {
     @PostMapping("/historia")
     public String guardarHistoria(@RequestParam String materiaCodigo,
                                 @RequestParam(required = false) Double nota,
+                                @RequestParam(required = false) String estado,
                                 @RequestParam Integer matricula,
                                 HttpSession session, RedirectAttributes flash) {
         Usuario usuario = usuarioEnSesion(session);
@@ -108,7 +107,7 @@ public class PaginasController {
             return "redirect:/login";
         }
         try {
-            historiaService.registrarMateria(usuario.id(), materiaCodigo, matricula, nota);
+            historiaService.registrarMateria(usuario.id(), materiaCodigo, matricula, nota, estado);
             flash.addFlashAttribute("ok", "Materia registrada.");
         } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
             flash.addFlashAttribute("error", e.getMessage());
@@ -120,13 +119,14 @@ public class PaginasController {
     public String editarHistoria(@RequestParam String materiaCodigo,
                                 @RequestParam Integer matricula,
                                 @RequestParam(required = false) Double nota,
+                                @RequestParam(required = false) String estado,
                                 HttpSession session, RedirectAttributes flash) {
         Usuario usuario = usuarioEnSesion(session);
         if (usuario == null) {
             return "redirect:/login";
         }
         try {
-            historiaService.actualizarRegistro(usuario.id(), materiaCodigo, matricula, nota);
+            historiaService.actualizarRegistro(usuario.id(), materiaCodigo, matricula, nota, estado);
             flash.addFlashAttribute("ok", "Registro actualizado.");
         } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
             flash.addFlashAttribute("error", e.getMessage());
