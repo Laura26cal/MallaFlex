@@ -1,4 +1,4 @@
-﻿package com.mallaflex.service;
+package com.mallaflex.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
