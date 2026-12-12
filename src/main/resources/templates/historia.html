@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MallaFlex - Historia académica</title>
     <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/historia.css}">
 </head>
 <body>
     <div class="layout">
@@ -40,26 +41,30 @@
                 </div>
             </div>
 
-            <!-- FORMULARIO MATERIAS DEL PLAN DE ESTUDIOS -->
+            <!-- AGREGAR MATERIA -->
             <div class="card">
-                <h3>Registrar materia cursada</h3>
+                <div class="tabla-header">
+                    <h3>Agregar materia</h3>
+                    <button type="button" class="mas" title="Crear materia de libre elección"
+                            onclick="document.getElementById('modalLibre').showModal()">+</button>
+                </div>
 
                 <form th:action="@{/historia}" method="post" class="form-historia">
-                    <div class="campo ancho">
+                    <div class="campo ancho buscador">
                         <label>Materia</label>
-                        <select name="materiaCodigo" required>
-                            <option value="" disabled selected>Elige una materia</option>
-                            <option th:each="m : ${materias}"
-                                    th:value="${m.codigo}"
-                                    th:text="${m.nombre + ' (' + m.codigo + ')'}">Materia</option>
-                        </select>
+                        <input type="text" id="buscar" placeholder="Escribe el nombre o el código" autocomplete="off" required>
+                        <input type="hidden" name="materiaCodigo" id="codigo">
+                        <ul id="sugerencias" hidden>
+                            <li th:each="m : ${materias}"
+                                th:data-codigo="${m.codigo}"
+                                th:text="${m.nombre + ' (' + m.codigo + ')'}">Materia</li>
+                        </ul>
                     </div>
 
                     <div class="campo">
                         <label>Nota (0.0 a 5.0)</label>
                         <input type="number" name="nota" step="0.1" min="0" max="5" placeholder="3.8">
                     </div>
-
                     <div class="campo">
                         <label>Estado (si no lleva nota)</label>
                         <select name="estado">
@@ -68,56 +73,56 @@
                             <option value="NP">No aprobada (NP)</option>
                         </select>
                     </div>
-
                     <div class="campo">
                         <label>Matrícula n.º</label>
                         <input type="number" name="matricula" min="1" placeholder="1" required>
                     </div>
-
                     <button type="submit">Guardar</button>
                 </form>
             </div>
 
-            <!-- FORMULARIO NUEVA MATERIA DE LIBRE ELECCIÓN (TIPO L) -->
-            <div class="card">
-                <h3>Registrar nueva materia de libre elección</h3>
-                <p class="sub">Si la asignatura de libre elección no está en el listado superior, créala aquí.</p>
+            <!-- VENTANA DE LIBRE ELECCIÓN -->
+            <dialog id="modalLibre">
+                <h3>Nueva materia de libre elección</h3>
 
-                <form th:action="@{/historia/libre}" method="post" class="form-historia">
-                    <div class="campo ancho">
-                        <label>Nombre de la asignatura</label>
-                        <input type="text" name="nombre" placeholder="Ej. Introducción a la Astronomía" required>
+                <form th:action="@{/historia/libre}" method="post" class="form-historia modal-form">
+                    <div class="campo">
+                        <label>Código</label>
+                        <input type="text" name="codigo" placeholder="Ej. 2027619" required>
                     </div>
 
+                    <div class="campo">
+                        <label>Nombre</label>
+                        <input type="text" name="nombre" placeholder="Ej. Introducción a la Astronomía" required>
+                    </div>
                     <div class="campo">
                         <label>Créditos</label>
                         <input type="number" name="creditos" min="1" max="12" placeholder="3" required>
                     </div>
-
                     <div class="campo">
                         <label>Nota (0.0 a 5.0)</label>
                         <input type="number" name="nota" step="0.1" min="0" max="5" placeholder="4.2">
                     </div>
-
                     <div class="campo">
-                        <label>Estado (si no lleva nota)</label>
+                        <label>Estado</label>
                         <select name="estado">
                             <option value="EN_CURSO" selected>En curso</option>
-                            <option value="AP">Aprobada (AP)</option>
-                            <option value="NP">No aprobada (NP)</option>
+                            <option value="AP">Aprobada</option>
+                            <option value="NP">No aprobada</option>
                         </select>
                     </div>
-
                     <div class="campo">
                         <label>Matrícula n.º</label>
                         <input type="number" name="matricula" min="1" placeholder="1" required>
                     </div>
-
-                    <button type="submit">Agregar libre</button>
+                    <div class="botones">
+                        <button type="button" class="cancelar" onclick="this.closest('dialog').close()">Cancelar</button>
+                        <button type="submit">Guardar</button>
+                    </div>
                 </form>
-            </div>
+            </dialog>
 
-            <!-- TABLA UNIFICADA DE HISTORIA ACADÉMICA -->
+            <!-- MATERIAS REGISTRADAS -->
             <div class="card">
                 <h3>Materias registradas</h3>
 
@@ -133,17 +138,20 @@
                                 <th>Acciones</th>
                             </tr>
                         </thead>
-
                         <tbody>
                             <tr th:each="f : ${filas}">
-                                <td th:text="${f.nombre + ' (' + f.codigo + ')'}">Materia</td>
+                                <td>
+                                    <span th:text="${f.nombre + ' (' + #strings.replace(f.codigo, 'LE-', '') + ')'}">Materia</span>
+                                    <span class="etiqueta encurso" th:if="${#lists.contains(nivelacionesUsuario.![materiaCodigo], f.codigo)}">Nivelación</span>
+                                    <span class="etiqueta aprobada" th:if="${#strings.startsWith(f.codigo, 'LE-')}">Libre elección</span>
+                                </td>
                                 <td th:text="${f.creditos}">3</td>
                                 <td th:text="${f.matricula}">1</td>
                                 <td class="nota" th:text="${f.nota != null ? f.nota : (f.estado == 'APROBADA' ? 'AP' : (f.estado == 'PERDIDA' ? 'NP' : '—'))}">3.5</td>
                                 <td>
                                     <span class="etiqueta"
-                                        th:classappend="${f.estado == 'APROBADA' ? 'aprobada' : (f.estado == 'PERDIDA' ? 'reprobada' : 'encurso')}"
-                                        th:text="${f.estado == 'APROBADA' ? 'Aprobada' : (f.estado == 'PERDIDA' ? 'Reprobada' : 'En curso')}">Aprobada</span>
+                                          th:classappend="${f.estado == 'APROBADA' ? 'aprobada' : (f.estado == 'PERDIDA' ? 'reprobada' : 'encurso')}"
+                                          th:text="${f.estado == 'APROBADA' ? 'Aprobada' : (f.estado == 'PERDIDA' ? 'Reprobada' : 'En curso')}">Aprobada</span>
                                 </td>
                                 <td>
                                     <div class="acciones" th:if="${f.ultimo}">
@@ -151,7 +159,7 @@
                                             <input type="hidden" name="materiaCodigo" th:value="${f.codigo}">
                                             <input type="hidden" name="matricula" th:value="${f.matricula}">
                                             <input class="mini" type="number" name="nota" step="0.1" min="0" max="5"
-                                                th:value="${f.nota}" placeholder="Nota" aria-label="Nota">
+                                                   th:value="${f.nota}" placeholder="Nota" aria-label="Nota">
                                             <select class="mini" name="estado" aria-label="Estado">
                                                 <option value="EN_CURSO" th:selected="${f.nota == null and f.estado == 'EN_CURSO'}">En curso</option>
                                                 <option value="AP" th:selected="${f.nota == null and f.estado == 'APROBADA'}">AP</option>
@@ -160,38 +168,11 @@
                                             <button type="submit" class="icono" title="Guardar cambios" aria-label="Guardar cambios">💾</button>
                                         </form>
                                         <form method="post" th:action="@{/historia/eliminar}"
-                                            onsubmit="return confirm('¿Eliminar este registro de la historia?');">
+                                              onsubmit="return confirm('¿Eliminar este registro de la historia?');">
                                             <input type="hidden" name="materiaCodigo" th:value="${f.codigo}">
                                             <button type="submit" class="icono peligro" title="Eliminar" aria-label="Eliminar">🗑️</button>
                                         </form>
                                     </div>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- NIVELACIONES ASIGNADAS POR ADMINISTRACIÓN (SOLO LECTURA) -->
-            <div class="card" th:if="${!#lists.isEmpty(nivelacionesUsuario)}">
-                <h3>Materias de nivelación asignadas</h3>
-                <p class="sub">Asignadas por administración según tu resultado de admisión. Regístralas arriba cuando las curses.</p>
-
-                <div class="card tabla historia">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Código</th>
-                                <th>Estado</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr th:each="nu : ${nivelacionesUsuario}">
-                                <td th:text="${nu.materiaCodigo}">1000001</td>
-                                <td>
-                                    <span class="etiqueta"
-                                          th:classappend="${nu.estado == 'CUMPLIDA' ? 'aprobada' : 'encurso'}"
-                                          th:text="${nu.estado}">PENDIENTE</span>
                                 </td>
                             </tr>
                         </tbody>
@@ -209,15 +190,46 @@
             if (!inputNota || !selectEstado) return;
 
             const sincronizar = () => {
-                if (inputNota.value.trim() !== '') {
-                    selectEstado.disabled = true;
-                } else {
-                    selectEstado.disabled = false;
-                }
+                selectEstado.disabled = inputNota.value.trim() !== '';
             };
 
             inputNota.addEventListener('input', sincronizar);
             sincronizar();
+        });
+
+        const buscar = document.getElementById('buscar');
+        const codigo = document.getElementById('codigo');
+        const lista = document.getElementById('sugerencias');
+        const opciones = [...lista.children];
+
+        const sinTildes = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+        const filtrar = () => {
+            const texto = sinTildes(buscar.value.trim());
+            let hay = false;
+            opciones.forEach(li => {
+                li.hidden = !sinTildes(li.textContent).includes(texto);
+                if (!li.hidden) hay = true;
+            });
+            lista.hidden = !hay;
+        };
+
+        buscar.addEventListener('focus', filtrar);
+        buscar.addEventListener('blur', () => lista.hidden = true);
+        buscar.addEventListener('input', () => {
+            codigo.value = '';
+            buscar.setCustomValidity('Elige una materia de las sugerencias');
+            filtrar();
+        });
+
+        lista.addEventListener('mousedown', e => {
+            const li = e.target.closest('li');
+            if (!li) return;
+            e.preventDefault();
+            buscar.value = li.textContent;
+            codigo.value = li.dataset.codigo;
+            buscar.setCustomValidity('');
+            lista.hidden = true;
         });
     </script>
 </body>

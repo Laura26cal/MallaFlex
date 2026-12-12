@@ -37,10 +37,20 @@
             </div>
 
             <div class="semestres">
+                <div class="semestre" th:if="${!nivelaciones.isEmpty()}">
+                    <h3>Nivelación</h3>
+                    <th:block th:each="s : ${malla.semestres}">
+                        <div class="materia" th:each="m : ${s.materias}" th:if="${nivelaciones.contains(m.codigo)}"
+                            th:classappend="${estados[m.codigo] != null ? #strings.toLowerCase(#strings.replace(estados[m.codigo], '_', '')) : ''}">
+                            <h4 th:text="${m.nombre}">Materia</h4>
+                            <p th:text="${m.creditos} + ' cr.'">4 cr.</p>
+                        </div>
+                    </th:block>
+                </div>
+
                 <div class="semestre" th:each="s : ${malla.semestres}">
                     <h3 th:text="${s.semestre == 0 ? 'Sin semestre' : 'Semestre ' + s.semestre}">Semestre 1</h3>
-
-                    <div class="materia" th:each="m : ${s.materias}"
+                    <div class="materia" th:each="m : ${s.materias}" th:if="${m.tipologia != 'P'}"
                         th:classappend="${estados[m.codigo] != null ? #strings.toLowerCase(#strings.replace(estados[m.codigo], '_', '')) : ''}">
                         <h4 th:text="${m.nombre}">Materia</h4>
                         <p th:text="${m.creditos} + ' cr.'">3 cr.</p>

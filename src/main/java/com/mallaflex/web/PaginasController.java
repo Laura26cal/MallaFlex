@@ -73,6 +73,9 @@ public class PaginasController {
         model.addAttribute("malla", consulta.obtenerMalla(codigo));
         model.addAttribute("estados", estadosService.estadosMalla(usuario.id(), codigo));
         model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
+        model.addAttribute("nivelaciones", nivelacionService.listarRequeridas(usuario.id()).stream()
+                .map(n -> n.materiaCodigo())
+                .toList());
         return "malla";
     }
 
@@ -177,15 +180,16 @@ public class PaginasController {
     // Crea la nueva asignatura de libre elección como tipo "L" (LE-*) y la registra en historia_academica
     @PostMapping("/historia/libre")
     public String guardarLibre(@RequestParam String nombre,
-                               @RequestParam Integer creditos,
-                               @RequestParam Integer matricula,
-                               @RequestParam(required = false) Double nota,
-                               @RequestParam(required = false) String estado,
-                               HttpSession session, RedirectAttributes flash) {
+                                @RequestParam String codigo,
+                                @RequestParam Integer creditos,
+                                @RequestParam Integer matricula,
+                                @RequestParam(required = false) Double nota,
+                                @RequestParam(required = false) String estado,
+                                HttpSession session, RedirectAttributes flash) {
         Usuario usuario = usuarioEnSesion(session);
         if (usuario == null) return "redirect:/login";
         try {
-            historiaService.registrarLibreEleccion(usuario.id(), nombre, creditos, matricula, nota, estado);
+            historiaService.registrarLibreEleccion(usuario.id(), codigo, nombre, creditos, matricula, nota, estado);
             flash.addFlashAttribute("ok", "Materia de libre elección registrada.");
         } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
             flash.addFlashAttribute("error", e.getMessage());
