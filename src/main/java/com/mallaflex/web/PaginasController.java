@@ -1,7 +1,9 @@
 package com.mallaflex.web;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Controller;
@@ -13,6 +15,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.mallaflex.entity.HistoriaAcademica;
 import com.mallaflex.entity.Materia;
+import com.mallaflex.entity.MateriaDetalle;
+import com.mallaflex.entity.RutaSugerida;
 import com.mallaflex.entity.Usuario;
 import com.mallaflex.exception.RecursoNoEncontradoException;
 import com.mallaflex.exception.ReglaNegocioException;
@@ -59,6 +63,10 @@ public class PaginasController {
         cargarDatosSesion(model, usuario);
         model.addAttribute("malla", consulta.obtenerMalla(codigo));
         model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
+        model.addAttribute("estados", estadosService.estadosMalla(usuario.id(), codigo));
+        model.addAttribute("nivelaciones", nivelacionService.listarRequeridas(usuario.id()).stream()
+                .map(n -> n.materiaCodigo())
+                .toList());
         return "index";
     }
 
@@ -71,11 +79,17 @@ public class PaginasController {
         String codigo = resolverCarrera(usuario);
         cargarDatosSesion(model, usuario);
         model.addAttribute("malla", consulta.obtenerMalla(codigo));
-        model.addAttribute("estados", estadosService.estadosMalla(usuario.id(), codigo));
-        model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
-        model.addAttribute("nivelaciones", nivelacionService.listarRequeridas(usuario.id()).stream()
+        Map<String, String> estados = estadosService.estadosMalla(usuario.id(), codigo);
+        List<String> nivelaciones = nivelacionService.listarRequeridas(usuario.id()).stream()
                 .map(n -> n.materiaCodigo())
-                .toList());
+                .toList();
+        model.addAttribute("estados", estados);
+        model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
+        model.addAttribute("nivelaciones", nivelaciones);
+        // El resumen del servicio no cuenta las nivelaciones; se suman aquí porque la malla las muestra
+        model.addAttribute("nivAprobadas", nivelaciones.stream().filter(c -> "APROBADA".equals(estados.get(c))).count());
+        model.addAttribute("nivEnCurso", nivelaciones.stream().filter(c -> "EN_CURSO".equals(estados.get(c))).count());
+        model.addAttribute("nivPerdidas", nivelaciones.stream().filter(c -> "PERDIDA".equals(estados.get(c))).count());
         return "malla";
     }
 
@@ -198,7 +212,10 @@ public class PaginasController {
     }
 
     @GetMapping("/ruta")
-    public String ruta(HttpSession session, Model model) {
+    public String ruta(@RequestParam(required = false) Integer minimo,
+                       @RequestParam(required = false) Integer maximo,
+                       @RequestParam(required = false) List<String> aplazar,
+                       HttpSession session, Model model) {
         Usuario usuario = usuarioEnSesion(session);
         if (usuario == null) return "redirect:/login";
         if (esAdmin(usuario)) return "redirect:/admin/mallas";
@@ -207,7 +224,28 @@ public class PaginasController {
         cargarDatosSesion(model, usuario);
         model.addAttribute("malla", consulta.obtenerMalla(codigo));
         model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
-        model.addAttribute("ruta", rutaService.calcularRuta(usuario.id(), codigo));
+
+        Set<String> aplazadas = aplazar == null ? Set.of() : new HashSet<>(aplazar);
+        boolean hayFiltros = minimo != null || maximo != null || !aplazadas.isEmpty();
+
+        // La ruta sin filtros sirve de base: de ahí salen las materias que se pueden aplazar
+        RutaSugerida base = rutaService.calcularRuta(usuario.id(), codigo);
+        RutaSugerida ruta = hayFiltros
+                ? rutaService.calcularRuta(usuario.id(), codigo, minimo, maximo, aplazadas)
+                : base;
+
+        List<MateriaDetalle> proximas = base.semestres().isEmpty()
+                ? List.of()
+                : base.semestres().get(0).materias().stream()
+                        .filter(m -> !"LIBRE-ELECCION".equals(m.codigo()))
+                        .toList();
+
+        model.addAttribute("ruta", ruta);
+        model.addAttribute("hayFiltros", hayFiltros);
+        model.addAttribute("filtroMin", minimo != null ? minimo : rutaService.creditosMinimosPorDefecto());
+        model.addAttribute("filtroMax", maximo != null ? maximo : rutaService.creditosMaximosPorDefecto());
+        model.addAttribute("aplazar", aplazadas);
+        model.addAttribute("proximas", proximas);
         return "ruta";
     }
 

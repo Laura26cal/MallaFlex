@@ -15,6 +15,7 @@ public class RutaService {
     private static final int MIN_POR_DEFECTO = 12;
     private static final int MAX_POR_DEFECTO = 20;
     private static final int TOPE_SEMESTRES = 30;
+    private static final int TOPE_CREDITOS = 30;
 
     private final CatalogoConsultaService catalogo;
     private final EstadosMallaService estadosService;
@@ -34,12 +35,40 @@ public class RutaService {
         this.nivelacionRepo = nivelacionRepo;
     }
 
+    /** Créditos mínimos por semestre que se usan si el estudiante no elige otros. */
+    public int creditosMinimosPorDefecto() {
+        return parametroRepo.findValorByClave("creditos_minimos").orElse(MIN_POR_DEFECTO);
+    }
+
+    /** Créditos máximos por semestre que se usan si el estudiante no elige otros. */
+    public int creditosMaximosPorDefecto() {
+        return parametroRepo.findValorByClave("creditos_sobrecarga").orElse(MAX_POR_DEFECTO);
+    }
+
     public RutaSugerida calcularRuta(Long usuarioId, String carreraCodigo) {
+        return calcularRuta(usuarioId, carreraCodigo, null, null, Set.of());
+    }
+
+    /**
+     * Calcula la ruta con filtros del estudiante.
+     * @param minimoElegido créditos mínimos por semestre (null = el de los parámetros)
+     * @param maximoElegido créditos máximos por semestre (null = el de los parámetros)
+     * @param aplazar       materias que no quiere cursar en el próximo semestre
+     */
+    public RutaSugerida calcularRuta(Long usuarioId, String carreraCodigo,
+                                     Integer minimoElegido, Integer maximoElegido,
+                                     Set<String> aplazar) {
         MallaCarrera malla = catalogo.obtenerMalla(carreraCodigo);
         Map<String, String> estados = estadosService.estadosMalla(usuarioId, carreraCodigo);
 
-        int minimo = parametroRepo.findValorByClave("creditos_minimos").orElse(MIN_POR_DEFECTO);
-        int maximo = parametroRepo.findValorByClave("creditos_sobrecarga").orElse(MAX_POR_DEFECTO);
+        int minimo = creditosMinimosPorDefecto();
+        int maximo = creditosMaximosPorDefecto();
+        if (maximoElegido != null) maximo = Math.max(1, Math.min(TOPE_CREDITOS, maximoElegido));
+        if (minimoElegido != null) minimo = Math.max(0, minimoElegido);
+        minimo = Math.min(minimo, maximo);
+
+        // las materias aplazadas solo se esquivan en el primer semestre
+        Set<String> aplazadas = new HashSet<>(aplazar == null ? Set.of() : aplazar);
 
         int libreRestante = creditosLibrePendientes(malla, usuarioId);
         Set<String> nivelacionPendiente = new HashSet<>(
@@ -91,10 +120,12 @@ public class RutaService {
                     if (!pendientes.containsKey(m.codigo())) continue;
                     if (elegidas.contains(m)) continue;
                     if (!puedeIr(m, cumplidas, pendientes)) continue;
+                    if (numero == 1 && aplazadas.contains(m.codigo())) continue;
 
                     // La materia junto con sus correquisitos pendientes
                     List<MateriaDetalle> grupo = grupoConCorrequisitos(m, todas, cumplidas, elegidas, pendientes);
                     if (grupo == null) continue;
+                    if (numero == 1 && algunaAplazada(grupo, aplazadas)) continue;
                     int extra = grupo.stream().mapToInt(MateriaDetalle::creditos).sum();
                     if (creditos + extra > maximo) continue;
 
@@ -102,6 +133,12 @@ public class RutaService {
                     creditos += extra;
                     agrego = true;
                 }
+            }
+
+            // si al aplazar materias el primer semestre queda vacío, se ignora el aplazamiento
+            if (elegidas.isEmpty() && numero == 1 && !aplazadas.isEmpty()) {
+                aplazadas.clear();
+                continue;
             }
 
             if (elegidas.isEmpty()) break;   // nada se puede programar: evita bucle infinito
@@ -112,7 +149,7 @@ public class RutaService {
             List<MateriaDetalle> delSemestre = new ArrayList<>(elegidas);
             int libre = Math.min(libreRestante, Math.min(minimo, maximo) - creditos);
             if (libre > 0) {
-                delSemestre.add(libreEleccion(libre));
+                for (int c : partirLibre(libre)) delSemestre.add(libreEleccion(c));
                 creditos += libre;
                 libreRestante -= libre;
             }
@@ -126,7 +163,9 @@ public class RutaService {
         // los creditos de libre eleccion que faltan van en semestres adicionales
         while (pendientes.isEmpty() && libreRestante > 0 && numero <= TOPE_SEMESTRES) {
             int creditos = Math.min(libreRestante, maximo);
-            resultado.add(new MallaSemestre(numero, creditos, List.of(libreEleccion(creditos))));
+            List<MateriaDetalle> libres = new ArrayList<>();
+            for (int c : partirLibre(creditos)) libres.add(libreEleccion(c));
+            resultado.add(new MallaSemestre(numero, creditos, List.copyOf(libres)));
             libreRestante -= creditos;
             numero++;
         }
@@ -135,6 +174,13 @@ public class RutaService {
         Integer graduacion = (pendientes.isEmpty() && libreRestante == 0)
             ? Integer.valueOf(resultado.size()) : null;
         return new RutaSugerida(resultado, graduacion, List.copyOf(pendientes.values()));
+    }
+
+    private boolean algunaAplazada(List<MateriaDetalle> grupo, Set<String> aplazadas) {
+        for (MateriaDetalle g : grupo) {
+            if (aplazadas.contains(g.codigo())) return true;
+        }
+        return false;
     }
 
     // creditos de libre eleccion que todavia le faltan al estudiante
@@ -147,6 +193,23 @@ public class RutaService {
             }
         }
         return Math.max(0, (exigidos == null ? 0 : exigidos) - cursados);
+    }
+
+    // reparte los creditos de libre eleccion en materias de 2 o 3 creditos (ej: 7 -> 3 + 2 + 2)
+    private List<Integer> partirLibre(int creditos) {
+        List<Integer> partes = new ArrayList<>();
+        int resto = creditos;
+        while (resto >= 5) {
+            partes.add(3);
+            resto -= 3;
+        }
+        if (resto == 4) {
+            partes.add(2);
+            partes.add(2);
+        } else if (resto > 0) {
+            partes.add(resto);
+        }
+        return partes;
     }
 
     private MateriaDetalle libreEleccion(int creditos) {
