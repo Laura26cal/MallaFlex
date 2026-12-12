@@ -118,17 +118,18 @@
                                 <rule>
                                     <element>BUNDLE</element>
                                     <includes>
-                                        <!-- Ajusta este paquete al de tu lógica de negocio -->
-                                        <include>com.mallaflex.dominio.*</include>
+                                        <include>com.mallaflex.service.*</include>
+                                        <include>com.mallaflex.repository.*</include>
                                     </includes>
                                     <limits>
                                         <limit>
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.80</minimum>
+                                         <minimum>0.80</minimum>
                                         </limit>
                                     </limits>
                                 </rule>
+                   
                             </rules>
                         </configuration>
                     </execution>
