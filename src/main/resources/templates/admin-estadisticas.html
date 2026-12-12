@@ -21,8 +21,39 @@
             </div>
         </header>
 
-        <div class="card estadisticas-vacia">
-            <p>Aún no hay estadísticas para mostrar.</p>
+        <div class="grid">
+            <div class="card">
+                <p>Estudiantes</p>
+                <h2 th:text="${stats.totalEstudiantes}">0</h2>
+            </div>
+            <div class="card">
+                <p>Administradores</p>
+                <h2 th:text="${stats.totalAdministradores}">0</h2>
+            </div>
+            <div class="card">
+                <p>Carreras</p>
+                <h2 th:text="${stats.totalCarreras}">0</h2>
+            </div>
+            <div class="card">
+                <p>Materias</p>
+                <h2 th:text="${stats.totalMaterias}">0</h2>
+            </div>
+        </div>
+
+        <div class="card tabla">
+            <h3>Por carrera</h3>
+            <table>
+                <thead>
+                    <tr><th>Carrera</th><th>Estudiantes</th><th>Materias</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="e : ${stats.estudiantesPorCarrera}">
+                        <td th:text="${e.key}">Carrera</td>
+                        <td th:text="${e.value}">0</td>
+                        <td th:text="${stats.materiasPorCarrera[e.key]}">0</td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
     </main>
 </div>

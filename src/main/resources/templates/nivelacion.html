@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MallaFlex - Nivelación</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <main class="nivel">
+        <h2 class="titulo">¿Te toca nivelar?</h2>
+        <p class="sub">Marca las materias que debes cursar según tu resultado de admisión.</p>
+
+        <div class="card">
+            <form th:action="@{/nivelacion}" method="post" class="lista-nivel">
+                <p th:each="m : ${materias}">
+                    <label>
+                        <input type="checkbox" name="materias" th:value="${m.codigo}"
+                               th:checked="${registradas.contains(m.codigo)}"
+                               th:disabled="${registradas.contains(m.codigo)}">
+                        <span th:text="${m.nombre}">Materia</span>
+                    </label>
+                </p>
+                <button type="submit">Continuar</button>
+            </form>
+        </div>
+        <p><a th:href="@{/}">No me toca ninguna</a></p>
+    </main>
+</body>
+</html>

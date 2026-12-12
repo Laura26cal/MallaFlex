@@ -24,6 +24,7 @@ import com.mallaflex.exception.RecursoNoEncontradoException;
 import com.mallaflex.exception.ReglaNegocioException;
 import com.mallaflex.service.CatalogoConsultaService;
 import com.mallaflex.service.ICatalogoAdmin;
+import com.mallaflex.service.EstadisticasService;
 
 import jakarta.servlet.http.HttpSession;
 
@@ -33,10 +34,13 @@ public class AdminController {
 
     private final ICatalogoAdmin admin;
     private final CatalogoConsultaService consulta;
+    private final EstadisticasService estadisticas;
 
-    public AdminController(ICatalogoAdmin admin, CatalogoConsultaService consulta) {
+    public AdminController(ICatalogoAdmin admin, CatalogoConsultaService consulta,
+                           EstadisticasService estadisticas) {
         this.admin = admin;
         this.consulta = consulta;
+        this.estadisticas = estadisticas;
     }
 
     @GetMapping
@@ -250,6 +254,7 @@ public class AdminController {
         Usuario u = adminEnSesion(session);
         if (u == null) return "redirect:/";
         datosSesion(model, u);
+        model.addAttribute("stats", estadisticas.calcularResumen());
         return "admin-estadisticas";
     }
 

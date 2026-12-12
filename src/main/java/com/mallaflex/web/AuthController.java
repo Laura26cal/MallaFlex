@@ -13,6 +13,8 @@ import com.mallaflex.exception.ReglaNegocioException;
 import com.mallaflex.service.CatalogoConsultaService;
 import com.mallaflex.service.UsuarioService;
 import com.mallaflex.service.VerificacionCorreoService;
+import com.mallaflex.service.HistoriaService;
+import com.mallaflex.service.NivelacionService;
 
 import jakarta.servlet.http.HttpSession;
 
@@ -24,13 +26,19 @@ public class AuthController {
     private final UsuarioService usuarioService;
     private final CatalogoConsultaService consulta;
     private final VerificacionCorreoService verificacionCorreoService;
+    private final NivelacionService nivelacionService;
+    private final HistoriaService historiaService;
 
     public AuthController(UsuarioService usuarioService,
                           CatalogoConsultaService consulta,
-                          VerificacionCorreoService verificacionCorreoService) {
+                          VerificacionCorreoService verificacionCorreoService,
+                          NivelacionService nivelacionService,
+                          HistoriaService historiaService) {
         this.usuarioService = usuarioService;
         this.consulta = consulta;
         this.verificacionCorreoService = verificacionCorreoService;
+        this.nivelacionService = nivelacionService;
+        this.historiaService = historiaService;
     }
 
     @GetMapping("/login")
@@ -46,6 +54,14 @@ public class AuthController {
             Usuario usuario = usuarioService.autenticar(correo, password);
             session.removeAttribute(SESION_CORREO_VERIFICACION);
             session.setAttribute("usuario", usuario);
+
+            // Primer ingreso: preguntar por las nivelaciones
+            if ("ESTUDIANTE".equals(usuario.rol())
+                    && nivelacionService.listarRequeridas(usuario.id()).isEmpty()
+                    && historiaService.listarHistoria(usuario.id()).isEmpty()) {
+                return "redirect:/nivelacion";
+            }
+
             return "redirect:/";
         } catch (ReglaNegocioException e) {
             model.addAttribute("error", e.getMessage());

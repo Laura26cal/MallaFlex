@@ -46,7 +46,7 @@ public class HistoriaService {
     }
 
     // Crea la asignatura como tipo "L" (prefijo LE-) y la registra en historia_academica
-    public void registrarLibreEleccion(Long usuarioId, String nombre, Integer creditos, Integer matricula, Double nota, String estado) {
+    public void registrarLibreEleccion(Long usuarioId, String codigoMateria, String nombre, Integer creditos, Integer matricula, Double nota, String estado) {
         Usuario usuario = validarUsuario(usuarioId);
         if (usuario.carreraCodigo() == null || usuario.carreraCodigo().isBlank()) {
             throw new ReglaNegocioException("El estudiante no tiene una carrera asignada.");
@@ -59,12 +59,15 @@ public class HistoriaService {
         }
         validarMatricula(matricula);
         validarNota(nota);
-
-        String codigo = "LE-" + System.currentTimeMillis();
-        materiaRepository.save(new Materia(codigo, nombre.trim(), creditos));
-
-        String estadoFinal = resolverEstado(nota, estado);
-        repo.save(new HistoriaAcademica(null, usuarioId, codigo, matricula, nota, estadoFinal));
+        if (codigoMateria == null || codigoMateria.isBlank()) {
+            throw new ReglaNegocioException("El código de la asignatura es obligatorio.");
+        }
+        String codigo = "LE-" + codigoMateria.trim();
+        if (!materiaRepository.existsByCodigo(codigo)) {
+            materiaRepository.save(new Materia(codigo, nombre.trim(), creditos));
+        }
+        registrarMateria(usuarioId, codigo, matricula, nota, estado);
+    
     }
 
     // Sobrecarga de compatibilidad cuando no se envía estado explícito

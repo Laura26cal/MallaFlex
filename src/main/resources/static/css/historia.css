@@ -1,0 +1,117 @@
+/* Buscador de materias */
+.campo.buscador {
+    position: relative;
+    flex: 3;
+    max-width: none;
+    align-items: stretch;
+    gap: 0;
+}
+
+#sugerencias {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    max-height: 260px;
+    overflow-y: auto;
+    margin: 4px 0 0;
+    padding: 6px;
+    list-style: none;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+}
+
+#sugerencias[hidden],
+#sugerencias li[hidden] {
+    display: none;
+}
+
+#sugerencias li {
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+#sugerencias li:hover {
+    background: #fcdde2;
+}
+
+/* Botón + y ventana de libre elección */
+button.mas {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: #c8334f;
+    color: white;
+    font-size: 26px;
+    cursor: pointer;
+}
+
+dialog {
+    margin: auto;
+    width: min(420px, 90vw);
+    border: none;
+    border-radius: 16px;
+    padding: 24px;
+}
+
+dialog::backdrop {
+    background: rgba(0, 0, 0, 0.4);
+}
+
+.modal-form {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+}
+
+.modal-form .campo {
+    flex: none;
+}
+
+/* Tabla */
+.etiqueta.encurso {
+    background: #fdeccb;
+    color: #8a6100;
+}
+
+.historia .acciones,
+.historia .acciones form {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.historia .acciones input.mini {
+    width: 80px;
+}
+
+.historia .acciones select.mini {
+    width: 120px;
+}
+
+.botones {
+    display: flex;
+    gap: 12px;
+}
+
+.modal-form .botones button {
+    flex: 1;
+    width: auto;
+}
+
+.modal-form .botones button.cancelar {
+    background: white;
+    color: #555;
+    border: 1px solid #ccc;
+}
+
+.modal-form .botones button.cancelar:hover {
+    background: #eee;
+}
