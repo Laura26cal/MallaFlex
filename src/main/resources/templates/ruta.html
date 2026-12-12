@@ -35,14 +35,41 @@
                 </div>
 
                 <div class="card">
-                    <p>Semestres en la ruta</p>
-                    <h2 th:text="${#lists.size(ruta.semestres)}">6</h2>
-                </div>
-
-                <div class="card">
                     <p>Créditos por cursar</p>
                     <h2 th:text="${#aggregates.sum(ruta.semestres.![creditos]) ?: 0}">90</h2>
                 </div>
+            </div>
+
+            <div class="card filtros">
+                <h3>Personaliza tu ruta</h3>
+                <form th:action="@{/ruta}" method="get" class="form-admin">
+                    <div class="fila-campos">
+                        <div class="campo">
+                            <label for="minimo">Créditos mínimos por semestre</label>
+                            <input type="number" id="minimo" name="minimo" min="0" max="30" th:value="${filtroMin}">
+                        </div>
+                        <div class="campo">
+                            <label for="maximo">Créditos máximos por semestre</label>
+                            <input type="number" id="maximo" name="maximo" min="3" max="30" th:value="${filtroMax}">
+                        </div>
+                    </div>
+
+                    <details th:if="${!proximas.isEmpty()}" th:open="${!aplazar.isEmpty()}">
+                        <summary>Materias que no quiero cursar el próximo semestre</summary>
+                        <div class="lista-aplazar">
+                            <label class="check" th:each="m : ${proximas}">
+                                <input type="checkbox" name="aplazar" th:value="${m.codigo}"
+                                       th:checked="${aplazar.contains(m.codigo)}">
+                                <span th:text="${m.nombre} + ' · ' + ${m.creditos} + ' cr.'">Materia</span>
+                            </label>
+                        </div>
+                    </details>
+
+                    <div class="acciones-form">
+                        <a class="btn claro" th:href="@{/ruta}" th:if="${hayFiltros}">Restablecer</a>
+                        <button type="submit">Generar ruta</button>
+                    </div>
+                </form>
             </div>
 
             <div class="alerta error" th:if="${ruta.semestreGraduacion == null}">

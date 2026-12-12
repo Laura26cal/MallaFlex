@@ -33,7 +33,7 @@
                     <span><i class="cuadro bloqueada"></i>Bloqueada</span>
                 </div>
                 <p class="resumen" th:if="${resumen != null}"
-                    th:text="${resumen.materiasAprobadas} + ' aprobadas · ' + ${resumen.materiasCursando} + ' en curso · ' + ${resumen.materiasPerdidas} + ' perdidas'">0 aprobadas</p>
+                    th:text="${resumen.materiasAprobadas + nivAprobadas} + ' aprobadas · ' + ${resumen.materiasCursando + nivEnCurso} + ' en curso · ' + ${resumen.materiasPerdidas + nivPerdidas} + ' perdidas'">0 aprobadas</p>
             </div>
 
             <div class="semestres">
