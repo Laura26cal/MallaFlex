@@ -3,6 +3,7 @@ package com.mallaflex.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -102,59 +103,81 @@ class HistoriaServiceTest {
             assertThrows(RecursoNoEncontradoException.class, () -> service.listarHistoria(99L));
         }
     }
-
+    
     @Nested
-    @DisplayName("Registro de libre elección")
+    @DisplayName("Registro de libre eleccion")
     class LibreEleccionTests {
 
         @Test
-        @DisplayName("registrarLibreEleccion crea materia con prefijo LE- y guarda registro")
+        @DisplayName("registrarLibreEleccion crea materia con prefijo LE- cuando no existe y guarda registro")
         void registrarLibreEleccionExito() {
             when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuarioConCarrera()));
+            when(materiaRepository.existsByCodigo("LE-9001")).thenReturn(false);
+            when(consulta.obtenerMateriaBasica("LE-9001")).thenReturn(new Materia("LE-9001", "Deporte Formativo", 2));
+            when(repo.findByUsuarioId(1L)).thenReturn(List.of());
 
-            service.registrarLibreEleccion(1L, "  Deporte Formativo  ", 2, 3, 4.5, null);
+            service.registrarLibreEleccion(1L, "  9001  ", "  Deporte Formativo  ", 2, 3, 4.5, null);
 
             ArgumentCaptor<Materia> materiaCaptor = ArgumentCaptor.forClass(Materia.class);
             verify(materiaRepository).save(materiaCaptor.capture());
             Materia materiaGuardada = materiaCaptor.getValue();
-            assertTrue(materiaGuardada.codigo().startsWith("LE-"));
+            assertEquals("LE-9001", materiaGuardada.codigo());
             assertEquals("Deporte Formativo", materiaGuardada.nombre());
             assertEquals(2, materiaGuardada.creditos());
 
             ArgumentCaptor<HistoriaAcademica> histCaptor = ArgumentCaptor.forClass(HistoriaAcademica.class);
             verify(repo).save(histCaptor.capture());
             assertEquals("APROBADA", histCaptor.getValue().estado());
-            assertEquals(materiaGuardada.codigo(), histCaptor.getValue().materiaCodigo());
+            assertEquals("LE-9001", histCaptor.getValue().materiaCodigo());
         }
 
         @Test
-        @DisplayName("registrarLibreEleccion valida carrera, nombre, créditos, matrícula y nota")
+        @DisplayName("registrarLibreEleccion reutiliza materia si el codigo ya existe")
+        void registrarLibreEleccionMateriaExistente() {
+            when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuarioConCarrera()));
+            when(materiaRepository.existsByCodigo("LE-9001")).thenReturn(true);
+            when(consulta.obtenerMateriaBasica("LE-9001")).thenReturn(new Materia("LE-9001", "Deporte Formativo", 2));
+            when(repo.findByUsuarioId(1L)).thenReturn(List.of());
+
+            service.registrarLibreEleccion(1L, "9001", "Deporte Formativo", 2, 1, 4.0, null);
+
+            verify(materiaRepository, never()).save(any(Materia.class));
+            verify(repo).save(any(HistoriaAcademica.class));
+        }
+
+        @Test
+        @DisplayName("registrarLibreEleccion valida carrera, codigo, nombre, creditos, matricula y nota")
         void registrarLibreEleccionValidaciones() {
             when(usuarioRepository.findById(2L)).thenReturn(Optional.of(usuarioSinCarrera()));
             assertThrows(ReglaNegocioException.class,
-                    () -> service.registrarLibreEleccion(2L, "Taller", 2, 1, 4.0, null));
+                    () -> service.registrarLibreEleccion(2L, "9001", "Taller", 2, 1, 4.0, null));
 
             when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuarioConCarrera()));
             assertThrows(ReglaNegocioException.class,
-                    () -> service.registrarLibreEleccion(1L, "  ", 2, 1, 4.0, null));
+                    () -> service.registrarLibreEleccion(1L, "  ", "Taller", 2, 1, 4.0, null));
             assertThrows(ReglaNegocioException.class,
-                    () -> service.registrarLibreEleccion(1L, null, 2, 1, 4.0, null));
+                    () -> service.registrarLibreEleccion(1L, null, "Taller", 2, 1, 4.0, null));
             assertThrows(ReglaNegocioException.class,
-                    () -> service.registrarLibreEleccion(1L, "Taller", 0, 1, 4.0, null));
+                    () -> service.registrarLibreEleccion(1L, "9001", "  ", 2, 1, 4.0, null));
             assertThrows(ReglaNegocioException.class,
-                    () -> service.registrarLibreEleccion(1L, "Taller", 13, 1, 4.0, null));
+                    () -> service.registrarLibreEleccion(1L, "9001", null, 2, 1, 4.0, null));
             assertThrows(ReglaNegocioException.class,
-                    () -> service.registrarLibreEleccion(1L, "Taller", null, 1, 4.0, null));
+                    () -> service.registrarLibreEleccion(1L, "9001", "Taller", 0, 1, 4.0, null));
             assertThrows(ReglaNegocioException.class,
-                    () -> service.registrarLibreEleccion(1L, "Taller", 2, 0, 4.0, null));
+                    () -> service.registrarLibreEleccion(1L, "9001", "Taller", 13, 1, 4.0, null));
             assertThrows(ReglaNegocioException.class,
-                    () -> service.registrarLibreEleccion(1L, "Taller", 2, null, 4.0, null));
+                    () -> service.registrarLibreEleccion(1L, "9001", "Taller", null, 1, 4.0, null));
             assertThrows(ReglaNegocioException.class,
-                    () -> service.registrarLibreEleccion(1L, "Taller", 2, 1, -0.5, null));
+                    () -> service.registrarLibreEleccion(1L, "9001", "Taller", 2, 0, 4.0, null));
             assertThrows(ReglaNegocioException.class,
-                    () -> service.registrarLibreEleccion(1L, "Taller", 2, 1, 5.1, null));
+                    () -> service.registrarLibreEleccion(1L, "9001", "Taller", 2, null, 4.0, null));
+            assertThrows(ReglaNegocioException.class,
+                    () -> service.registrarLibreEleccion(1L, "9001", "Taller", 2, 1, -0.5, null));
+            assertThrows(ReglaNegocioException.class,
+                    () -> service.registrarLibreEleccion(1L, "9001", "Taller", 2, 1, 5.1, null));
         }
     }
+
 
     @Nested
     @DisplayName("Registro de materias regulares y resolución de estados")
