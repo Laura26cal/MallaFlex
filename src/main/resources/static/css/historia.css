@@ -115,3 +115,10 @@ dialog::backdrop {
 .modal-form .botones button.cancelar:hover {
     background: #eee;
 }
+
+/* Encabezado de cada grupo de matrícula */
+.historia tr.grupo-matricula td {
+    padding: 22px 12px 8px;
+    font-weight: bold;
+    border-bottom: 2px solid #ddd;
+}

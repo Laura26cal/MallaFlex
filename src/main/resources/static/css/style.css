@@ -1093,3 +1093,11 @@ body:has(.auth) {
     gap: 8px 16px;
     margin-top: 14px;
 }
+
+
+/* Íconos de imagen en los botones */
+.icono-img {
+    width: 20px;
+    height: 20px;
+    display: block;
+}

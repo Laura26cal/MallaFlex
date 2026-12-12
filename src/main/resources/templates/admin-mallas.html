@@ -51,11 +51,11 @@
                         <td>
                             <div class="acciones">
                                 <a class="icono" th:href="@{/admin/mallas/{c}(c=${c.codigo})}"
-                                   title="Editar malla" aria-label="Editar malla">✏️</a>
+                                    title="Editar malla" aria-label="Editar malla"><img th:src="@{/img/editar.png}" alt="" class="icono-img"></a>
                                 <form th:action="@{/admin/mallas/{c}/eliminar(c=${c.codigo})}" method="post"
                                       onsubmit="return confirm('¿Eliminar esta malla? Sus materias dejarán de pertenecer a ella (las materias siguen existiendo).');">
                                     <button type="submit" class="icono peligro"
-                                            title="Eliminar malla" aria-label="Eliminar malla">🗑️</button>
+                                        title="Eliminar malla" aria-label="Eliminar malla"><img th:src="@{/img/borrar.png}" alt="" class="icono-img"></button>
                                 </form>
                             </div>
                         </td>

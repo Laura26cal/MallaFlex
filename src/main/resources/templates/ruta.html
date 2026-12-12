@@ -82,9 +82,11 @@
             </div>
 
 
+            <p class="nota" th:unless="${#lists.isEmpty(ruta.semestres)}">Los semestres se cuentan desde ahora: «+2» es dentro de dos semestres.</p>
+
             <div class="semestres" th:unless="${#lists.isEmpty(ruta.semestres)}">
                 <div class="semestre" th:each="s : ${ruta.semestres}">
-                    <h3 th:text="'Semestre ' + ${s.semestre}">Semestre 1</h3>
+                    <h3 th:text="${s.semestre == 1} ? 'Próximo semestre' : 'Semestre +' + ${s.semestre}">Próximo semestre</h3>
                     <p class="semestre-creditos" th:text="${s.creditos} + ' créditos'">15 créditos</p>
 
                     <div class="materia pendiente" th:each="m : ${s.materias}">

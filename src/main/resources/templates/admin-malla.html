@@ -142,12 +142,12 @@
                             <td>
                                 <div class="acciones">
                                     <a class="icono" title="Editar materia" aria-label="Editar materia"
-                                       th:href="@{/admin/mallas/{c}/materias/{m}(c=${carrera.codigo}, m=${m.codigo})}">✏️</a>
+                                        th:href="@{/admin/mallas/{c}/materias/{m}(c=${carrera.codigo}, m=${m.codigo})}"><img th:src="@{/img/editar.png}" alt="" class="icono-img"></a>
                                     <form method="post"
                                           th:action="@{/admin/mallas/{c}/materias/{m}/quitar(c=${carrera.codigo}, m=${m.codigo})}"
                                           onsubmit="return confirm('¿Quitar esta materia de la malla? La materia sigue existiendo en el catálogo.');">
                                         <button type="submit" class="icono peligro"
-                                                title="Quitar de la malla" aria-label="Quitar de la malla">🗑️</button>
+                                            title="Quitar de la malla" aria-label="Quitar de la malla"><img th:src="@{/img/borrar.png}" alt="" class="icono-img"></button>
                                     </form>
                                 </div>
                             </td>

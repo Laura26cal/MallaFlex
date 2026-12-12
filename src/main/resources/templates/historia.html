@@ -165,12 +165,12 @@
                                                 <option value="AP" th:selected="${f.nota == null and f.estado == 'APROBADA'}">AP</option>
                                                 <option value="NP" th:selected="${f.nota == null and f.estado == 'PERDIDA'}">NP</option>
                                             </select>
-                                            <button type="submit" class="icono" title="Guardar cambios" aria-label="Guardar cambios">💾</button>
+                                            <button type="submit" class="icono" title="Guardar cambios" aria-label="Guardar cambios"><img th:src="@{/img/guardar-el-archivo.png}" alt="" class="icono-img"></button>
                                         </form>
                                         <form method="post" th:action="@{/historia/eliminar}"
                                               onsubmit="return confirm('¿Eliminar este registro de la historia?');">
                                             <input type="hidden" name="materiaCodigo" th:value="${f.codigo}">
-                                            <button type="submit" class="icono peligro" title="Eliminar" aria-label="Eliminar">🗑️</button>
+                                            <button type="submit" class="icono peligro" title="Eliminar" aria-label="Eliminar"><img th:src="@{/img/borrar.png}" alt="" class="icono-img"></button>
                                         </form>
                                     </div>
                                 </td>
@@ -231,6 +231,32 @@
             buscar.setCustomValidity('');
             lista.hidden = true;
         });
+    </script>
+    <script>
+        // Ordena las materias por matrícula (de menor a mayor) y las agrupa con un encabezado simple
+        (function () {
+            const tbody = document.querySelector('.tabla.historia tbody');
+            if (!tbody) return;
+
+            const filas = [...tbody.querySelectorAll('tr')];
+            const matricula = tr => parseInt(tr.cells[2].textContent.trim(), 10) || 0;
+
+            filas.sort((a, b) => matricula(a) - matricula(b));   // estable: conserva el orden dentro de cada matrícula
+
+            tbody.innerHTML = '';
+            let actual = null;
+            filas.forEach(tr => {
+                const m = matricula(tr);
+                if (m !== actual) {
+                    actual = m;
+                    const encabezado = document.createElement('tr');
+                    encabezado.className = 'grupo-matricula';
+                    encabezado.innerHTML = '<td colspan="6">Matrícula ' + m + '</td>';
+                    tbody.appendChild(encabezado);
+                }
+                tbody.appendChild(tr);
+            });
+        })();
     </script>
 </body>
 </html>
