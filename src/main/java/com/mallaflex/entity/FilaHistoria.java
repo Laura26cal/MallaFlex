@@ -1,4 +1,4 @@
-package com.mallaflex.web;
+package com.mallaflex.entity;
 
 public record FilaHistoria(
     String nombre,
