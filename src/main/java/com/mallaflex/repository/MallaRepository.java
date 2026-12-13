@@ -43,6 +43,12 @@ public class MallaRepository {
         return !jdbcTemplate.query(sql, (rs, rowNum) -> 1, carreraCodigo, materiaCodigo).isEmpty();
     }
 
+    // true si la materia es de nivelación (tipología P) en alguna malla
+    public boolean esNivelacion(String materiaCodigo) {
+        String sql = "SELECT 1 FROM carrera_materia WHERE materia_codigo = ? AND tipologia = 'P' LIMIT 1";
+        return !jdbcTemplate.query(sql, (rs, rowNum) -> 1, materiaCodigo).isEmpty();
+    }
+
     public List<Carrera> findCarrerasByMateria(String materiaCodigo) {
         String sql = "SELECT c.codigo, c.nombre, c.plan, c.creditos_totales, c.num_semestres, "
                 + "c.creditos_libre_eleccion "

@@ -70,6 +70,7 @@ public class CambioCarreraService {
      * Devuelve cuántas materias se homologaron.
      */
     public int homologar(Long usuarioId, String nuevaCarreraCodigo, List<String> seleccionadas) {
+        revertirHomologadas(usuarioId, nuevaCarreraCodigo);
         Propuesta propuesta = proponer(usuarioId, nuevaCarreraCodigo);
         Map<String, Candidata> porCodigo = propuesta.candidatas().stream()
                 .collect(Collectors.toMap(Candidata::codigo, c -> c));
@@ -99,6 +100,35 @@ public class CambioCarreraService {
         return elegidas.size();
     }
 
+    /**
+     * Si el estudiante vuelve a una carrera donde la materia original sí está en la malla (o es opción de
+     * una de sus materias), la homologación anterior ya no aplica: LE-<codigo> vuelve a <codigo>.
+     * Devuelve cuántas materias se revirtieron.
+     */
+    private int revertirHomologadas(Long usuarioId, String carreraCodigo) {
+        List<HistoriaAcademica> historia = historiaRepo.findByUsuarioId(usuarioId);
+        List<String> codigos = historia.stream()
+                .map(HistoriaAcademica::materiaCodigo)
+                .filter(c -> seRevierte(c, carreraCodigo))
+                .distinct()
+                .toList();
+        for (String codigoLibre : codigos) {
+            historiaRepo.cambiarMateria(usuarioId, codigoLibre, codigoLibre.substring(PREFIJO_LIBRE.length()));
+        }
+        return codigos.size();
+    }
+
+    // una materia LE-X se revierte si X existe y en la nueva carrera sí cuenta (está en la malla o es opción de ella)
+    private boolean seRevierte(String codigo, String carreraCodigo) {
+        if (codigo == null || !codigo.startsWith(PREFIJO_LIBRE)) {
+            return false;
+        }
+        String original = codigo.substring(PREFIJO_LIBRE.length());
+        return materiaRepo.existsByCodigo(original)
+                && (mallaRepo.existsMateriaEnCarrera(carreraCodigo, original)
+                    || esOpcionDeMateriaDeLaMalla(original, carreraCodigo));
+    }
+
     private List<Candidata> candidatas(List<HistoriaAcademica> historia, String carreraCodigo) {
         Map<String, List<HistoriaAcademica>> porCodigo = historia.stream()
                 .filter(h -> h.materiaCodigo() != null && !h.materiaCodigo().startsWith(PREFIJO_LIBRE))
@@ -111,6 +141,7 @@ public class CambioCarreraService {
                     .max(Comparator.comparingInt(HistoriaAcademica::numeroMatricula))
                     .orElse(null);
             if (aprobada == null
+                    || mallaRepo.esNivelacion(codigo)          // la nivelación no se homologa como libre elección
                     || mallaRepo.existsMateriaEnCarrera(carreraCodigo, codigo)
                     || esOpcionDeMateriaDeLaMalla(codigo, carreraCodigo)) {
                 return;
@@ -141,6 +172,7 @@ public class CambioCarreraService {
 
         int registradas = historia.stream()
                 .filter(h -> h.materiaCodigo() != null && h.materiaCodigo().startsWith(PREFIJO_LIBRE))
+                .filter(h -> !seRevierte(h.materiaCodigo(), carreraCodigo))
                 .filter(h -> "APROBADA".equals(h.estado()) || "EN_CURSO".equals(h.estado()))
                 .map(HistoriaAcademica::materiaCodigo)
                 .distinct()

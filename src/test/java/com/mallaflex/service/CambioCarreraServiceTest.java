@@ -102,6 +102,21 @@ class CambioCarreraServiceTest {
     }
 
     @Test
+    @DisplayName("las materias de nivelación no se proponen para homologar como libre elección")
+    void proponerIgnoraLaNivelacion() {
+        when(historiaRepo.findByUsuarioId(USUARIO_ID)).thenReturn(List.of(
+                intento("INGLES", 1, 4.0, "APROBADA"), intento("A", 1, 3.5, "APROBADA")));
+        materia("INGLES", "Inglés I", 3);
+        materia("A", "Materia A", 3);
+        when(mallaRepo.esNivelacion("INGLES")).thenReturn(true);
+        when(opcionRepo.findMateriasByOpcion(any())).thenReturn(List.of());
+
+        assertEquals(List.of("A"), service.proponer(USUARIO_ID, NUEVA).candidatas().stream()
+                .map(CambioCarreraService.Candidata::codigo).toList());
+        assertThrows(ReglaNegocioException.class, () -> service.homologar(USUARIO_ID, NUEVA, List.of("INGLES")));
+    }
+
+    @Test
     @DisplayName("homologar convierte solo las elegidas y deja las demás en la historia")
     void homologarSoloLasElegidas() {
         when(historiaRepo.findByUsuarioId(USUARIO_ID)).thenReturn(List.of(
@@ -116,6 +131,24 @@ class CambioCarreraServiceTest {
         verify(materiaRepo).save(new Materia("LE-A", "Materia A", 3));
         verify(historiaRepo).cambiarMateria(USUARIO_ID, "A", "LE-A");
         verify(historiaRepo, never()).cambiarMateria(USUARIO_ID, "B", "LE-B");
+    }
+
+    @Test
+    @DisplayName("al volver a una carrera donde la materia sí está en la malla, la libre elección se revierte")
+    void homologarRevierteLasQueVuelvenALaMalla() {
+        when(historiaRepo.findByUsuarioId(USUARIO_ID)).thenReturn(List.of(
+                intento("LE-A", 1, 3.5, "APROBADA"), intento("LE-B", 1, 4.0, "APROBADA")));
+        materia("LE-A", "Materia A", 3);
+        materia("LE-B", "Materia B", 4);
+        when(materiaRepo.existsByCodigo("A")).thenReturn(true);
+        when(materiaRepo.existsByCodigo("B")).thenReturn(true);
+        when(mallaRepo.existsMateriaEnCarrera(NUEVA, "A")).thenReturn(true);   // A sí está en la malla
+        when(opcionRepo.findMateriasByOpcion(any())).thenReturn(List.of());
+
+        service.homologar(USUARIO_ID, NUEVA, List.of());
+
+        verify(historiaRepo).cambiarMateria(USUARIO_ID, "LE-A", "A");
+        verify(historiaRepo, never()).cambiarMateria(USUARIO_ID, "LE-B", "B");  // B sigue fuera de la malla
     }
 
     @Test
