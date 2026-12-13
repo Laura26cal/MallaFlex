@@ -31,9 +31,7 @@ Luego abre http://localhost:8080
 
 ## Pruebas y cobertura
 
-```bash
-./mvnw test
-```
+En Windows: `.\mvnw test`
 
 ## Usuarios de prueba
 
