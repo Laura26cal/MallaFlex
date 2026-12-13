@@ -55,6 +55,21 @@
                         <h4 th:text="${m.nombre}">Materia</h4>
                         <p th:text="${m.creditos} + ' cr.'">3 cr.</p>
                     </div>
+                    <div class="materia" th:each="l : ${libresPorSemestre[s.semestre]}"
+                        th:classappend="${#strings.toLowerCase(#strings.replace(l.estado, '_', ''))}">
+                        <h4 th:text="${l.nombre}">Materia</h4>
+                        <p th:text="${l.creditos} + ' cr. · Libre elección'">3 cr.</p>
+                    </div>
+                </div>
+
+                <!-- Semestres de la historia que no existen en la malla (solo tienen libres) -->
+                <div class="semestre" th:each="n : ${semestresExtra}">
+                    <h3 th:text="'Semestre ' + ${n}">Semestre 11</h3>
+                    <div class="materia" th:each="l : ${libresPorSemestre[n]}"
+                        th:classappend="${#strings.toLowerCase(#strings.replace(l.estado, '_', ''))}">
+                        <h4 th:text="${l.nombre}">Materia</h4>
+                        <p th:text="${l.creditos} + ' cr. · Libre elección'">3 cr.</p>
+                    </div>
                 </div>
             </div>
 

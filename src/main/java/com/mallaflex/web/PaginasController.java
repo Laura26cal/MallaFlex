@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.mallaflex.entity.FilaLibre;
 import com.mallaflex.entity.HistoriaAcademica;
 import com.mallaflex.entity.Materia;
 import com.mallaflex.entity.MateriaDetalle;
@@ -111,6 +112,16 @@ public class PaginasController {
         model.addAttribute("nivAprobadas", nivelaciones.stream().filter(c -> "APROBADA".equals(estados.get(c))).count());
         model.addAttribute("nivEnCurso", nivelaciones.stream().filter(c -> "EN_CURSO".equals(estados.get(c))).count());
         model.addAttribute("nivPerdidas", nivelaciones.stream().filter(c -> "PERDIDA".equals(estados.get(c))).count());
+        // Las libres (LE-*) no están en carrera_materia, así que se leen de la historia académica
+        var mallaCarrera = (com.mallaflex.entity.MallaCarrera) model.getAttribute("malla");
+        Set<Integer> semestresMalla = mallaCarrera.semestres().stream()
+                .map(sem -> sem.semestre()).collect(Collectors.toSet());
+        Map<Integer, List<FilaLibre>> libresPorSemestre = libresDeLaHistoria(usuario.id()).stream()
+                .collect(Collectors.groupingBy(FilaLibre::matricula, java.util.TreeMap::new, Collectors.toList()));
+        model.addAttribute("libresPorSemestre", libresPorSemestre);
+        // semestres cursados que no existen como columna en la malla (ej: matrícula 11)
+        model.addAttribute("semestresExtra", libresPorSemestre.keySet().stream()
+                .filter(n -> !semestresMalla.contains(n)).toList());
         return "malla";
     }
 
@@ -281,6 +292,19 @@ public class PaginasController {
         model.addAttribute("proximas", proximas);
         model.addAttribute("periodos", periodos(ruta.semestres().size()));
         return "ruta";
+    }
+
+    // Una fila por cada intento de una materia LE-*, para mostrarla en el semestre en que se vio
+    private List<FilaLibre> libresDeLaHistoria(Long usuarioId) {
+        List<FilaLibre> libres = new ArrayList<>();
+        for (HistoriaAcademica h : historiaService.listarHistoria(usuarioId)) {
+            if (h.materiaCodigo() == null || !h.materiaCodigo().startsWith("LE-")) continue;
+            Materia m = consulta.obtenerMateriaBasica(h.materiaCodigo());
+            libres.add(new FilaLibre(h.materiaCodigo(), m.nombre(), m.creditos(),
+                    h.numeroMatricula(), h.estado()));
+        }
+        libres.sort(java.util.Comparator.comparing(FilaLibre::nombre, String.CASE_INSENSITIVE_ORDER));
+        return libres;
     }
 
     private Usuario usuarioEnSesion(HttpSession session) {
