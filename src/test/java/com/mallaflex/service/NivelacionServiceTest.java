@@ -1,6 +1,10 @@
 package com.mallaflex.service;
 
+import com.mallaflex.entity.Carrera;
+import com.mallaflex.entity.MallaCarrera;
+import com.mallaflex.entity.MallaSemestre;
 import com.mallaflex.entity.Materia;
+import com.mallaflex.entity.MateriaDetalle;
 import com.mallaflex.entity.NivelacionRequerida;
 import com.mallaflex.exception.RecursoNoEncontradoException;
 import com.mallaflex.exception.ReglaNegocioException;
@@ -86,5 +90,54 @@ class NivelacionServiceTest {
         when(repo.updateEstado(USUARIO_ID, MATERIA, NivelacionService.CUMPLIDA)).thenReturn(true);
         service.marcarCumplida(USUARIO_ID, MATERIA);
         verify(repo).updateEstado(USUARIO_ID, MATERIA, NivelacionService.CUMPLIDA);
+    }
+
+    // Edición desde la configuración del usuario
+
+    private MallaCarrera mallaConNivelacion(String... codigosP) {
+        List<MateriaDetalle> materias = new java.util.ArrayList<>();
+        for (String c : codigosP) {
+            materias.add(new MateriaDetalle(c, "Nivelacion " + c, 4, "P", 1, false, List.of(), List.of()));
+        }
+        materias.add(new MateriaDetalle("2000000", "Materia normal", 3, "B", 1, false, List.of(), List.of()));
+        return new MallaCarrera(new Carrera("2A74", "Sistemas", "plan", 180, 10, 0), 0,
+                List.of(new MallaSemestre(1, 0, materias)));
+    }
+
+    @Test
+    @DisplayName("actualizarRequeridas agrega las nuevas, quita las pendientes desmarcadas y conserva las cumplidas")
+    void actualizarRequeridasSincronizaSeleccion() {
+        when(catalogo.obtenerMalla("2A74")).thenReturn(mallaConNivelacion("1000001", "1000002", "1000003"));
+        when(repo.findByUsuarioId(USUARIO_ID)).thenReturn(List.of(
+                new NivelacionRequerida(USUARIO_ID, "1000001", NivelacionService.PENDIENTE),
+                new NivelacionRequerida(USUARIO_ID, "1000002", NivelacionService.CUMPLIDA)));
+
+        service.actualizarRequeridas(USUARIO_ID, "2A74", List.of("1000003"));
+
+        verify(repo).save(new NivelacionRequerida(USUARIO_ID, "1000003", NivelacionService.PENDIENTE));
+        verify(repo).delete(USUARIO_ID, "1000001");
+        verify(repo, never()).delete(USUARIO_ID, "1000002");
+    }
+
+    @Test
+    @DisplayName("actualizarRequeridas rechaza materias que no son nivelación de la carrera")
+    void actualizarRequeridasRechazaMateriaInvalida() {
+        when(catalogo.obtenerMalla("2A74")).thenReturn(mallaConNivelacion("1000001"));
+
+        assertThrows(ReglaNegocioException.class,
+                () -> service.actualizarRequeridas(USUARIO_ID, "2A74", List.of("2000000")));
+        verify(repo, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("actualizarRequeridas con selección vacía quita todas las pendientes")
+    void actualizarRequeridasSinSeleccion() {
+        when(catalogo.obtenerMalla("2A74")).thenReturn(mallaConNivelacion("1000001"));
+        when(repo.findByUsuarioId(USUARIO_ID)).thenReturn(List.of(
+                new NivelacionRequerida(USUARIO_ID, "1000001", NivelacionService.PENDIENTE)));
+
+        service.actualizarRequeridas(USUARIO_ID, "2A74", null);
+
+        verify(repo).delete(USUARIO_ID, "1000001");
     }
 }

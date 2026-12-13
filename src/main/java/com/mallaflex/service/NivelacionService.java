@@ -1,10 +1,15 @@
 package com.mallaflex.service;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.mallaflex.entity.MateriaDetalle;
 import com.mallaflex.entity.NivelacionRequerida;
 import com.mallaflex.exception.RecursoNoEncontradoException;
 import com.mallaflex.exception.ReglaNegocioException;
@@ -51,6 +56,42 @@ public class NivelacionService {
             throw new ReglaNegocioException("La nivelación " + materiaCodigo + " ya está registrada.");
         }
         repo.save(new NivelacionRequerida(usuarioId, materiaCodigo, PENDIENTE));
+    }
+
+    /**
+     * Deja las nivelaciones del estudiante iguales a la selección: agrega las nuevas (PENDIENTE) y
+     * quita las pendientes que ya no están marcadas. Las CUMPLIDA no se quitan.
+     */
+    public void actualizarRequeridas(Long usuarioId, String carreraCodigo, List<String> seleccionadas) {
+        if (carreraCodigo == null || carreraCodigo.isBlank()) {
+            throw new ReglaNegocioException("El estudiante no tiene una carrera asignada.");
+        }
+        Set<String> permitidas = catalogo.obtenerMalla(carreraCodigo).semestres().stream()
+                .flatMap(sem -> sem.materias().stream())
+                .filter(m -> "P".equals(m.tipologia()))
+                .map(MateriaDetalle::codigo)
+                .collect(Collectors.toSet());
+
+        Set<String> elegidas = new HashSet<>(seleccionadas == null ? List.of() : seleccionadas);
+        for (String codigo : elegidas) {
+            if (!permitidas.contains(codigo)) {
+                throw new ReglaNegocioException("La materia " + codigo + " no es una nivelación de tu carrera.");
+            }
+        }
+
+        Map<String, String> actuales = repo.findByUsuarioId(usuarioId).stream()
+                .collect(Collectors.toMap(NivelacionRequerida::materiaCodigo, NivelacionRequerida::estado));
+
+        for (String codigo : elegidas) {
+            if (!actuales.containsKey(codigo)) {
+                repo.save(new NivelacionRequerida(usuarioId, codigo, PENDIENTE));
+            }
+        }
+        actuales.forEach((codigo, estado) -> {
+            if (PENDIENTE.equals(estado) && !elegidas.contains(codigo)) {
+                repo.delete(usuarioId, codigo);
+            }
+        });
     }
 
     /** Registra o corrige el cumplimiento: estado debe ser PENDIENTE o CUMPLIDA. */
