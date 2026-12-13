@@ -60,7 +60,7 @@ public class NivelacionService {
 
     /**
      * Deja las nivelaciones del estudiante iguales a la selección: agrega las nuevas (PENDIENTE) y
-     * quita las pendientes que ya no están marcadas. Las CUMPLIDA no se quitan.
+     * quita las que ya no están marcadas, estén pendientes o cumplidas.
      */
     public void actualizarRequeridas(Long usuarioId, String carreraCodigo, List<String> seleccionadas) {
         if (carreraCodigo == null || carreraCodigo.isBlank()) {
@@ -87,8 +87,8 @@ public class NivelacionService {
                 repo.save(new NivelacionRequerida(usuarioId, codigo, PENDIENTE));
             }
         }
-        actuales.forEach((codigo, estado) -> {
-            if (PENDIENTE.equals(estado) && !elegidas.contains(codigo)) {
+        actuales.keySet().forEach(codigo -> {
+            if (!elegidas.contains(codigo)) {
                 repo.delete(usuarioId, codigo);
             }
         });

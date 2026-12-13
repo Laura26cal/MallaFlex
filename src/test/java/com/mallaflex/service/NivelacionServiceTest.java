@@ -105,7 +105,7 @@ class NivelacionServiceTest {
     }
 
     @Test
-    @DisplayName("actualizarRequeridas agrega las nuevas, quita las pendientes desmarcadas y conserva las cumplidas")
+    @DisplayName("actualizarRequeridas agrega las nuevas y quita las desmarcadas, pendientes o cumplidas")
     void actualizarRequeridasSincronizaSeleccion() {
         when(catalogo.obtenerMalla("2A74")).thenReturn(mallaConNivelacion("1000001", "1000002", "1000003"));
         when(repo.findByUsuarioId(USUARIO_ID)).thenReturn(List.of(
@@ -116,7 +116,7 @@ class NivelacionServiceTest {
 
         verify(repo).save(new NivelacionRequerida(USUARIO_ID, "1000003", NivelacionService.PENDIENTE));
         verify(repo).delete(USUARIO_ID, "1000001");
-        verify(repo, never()).delete(USUARIO_ID, "1000002");
+        verify(repo).delete(USUARIO_ID, "1000002");
     }
 
     @Test
@@ -130,7 +130,7 @@ class NivelacionServiceTest {
     }
 
     @Test
-    @DisplayName("actualizarRequeridas con selección vacía quita todas las pendientes")
+    @DisplayName("actualizarRequeridas con selección vacía quita todas las nivelaciones")
     void actualizarRequeridasSinSeleccion() {
         when(catalogo.obtenerMalla("2A74")).thenReturn(mallaConNivelacion("1000001"));
         when(repo.findByUsuarioId(USUARIO_ID)).thenReturn(List.of(

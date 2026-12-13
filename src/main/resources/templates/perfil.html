@@ -80,14 +80,12 @@
                         <p th:each="m : ${materiasNivelacion}">
                             <label>
                                 <input type="checkbox" name="materias" th:value="${m.codigo}"
-                                       th:checked="${nivelacionEstados.containsKey(m.codigo)}"
-                                       th:disabled="${nivelacionEstados[m.codigo] == 'CUMPLIDA'}">
+                                       th:checked="${nivelacionEstados.containsKey(m.codigo)}">
                                 <span th:text="${m.nombre}">Materia</span>
                                 <small th:if="${nivelacionEstados[m.codigo] == 'CUMPLIDA'}"> (cumplida)</small>
                             </label>
                         </p>
                     </div>
-                    <p class="nota">Las nivelaciones ya cumplidas no se pueden desmarcar.</p>
                     <div class="acciones-form">
                         <button type="submit">Guardar nivelación</button>
                     </div>
