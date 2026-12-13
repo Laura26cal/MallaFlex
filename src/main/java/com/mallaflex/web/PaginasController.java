@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.mallaflex.entity.FilaHistoria;
 import com.mallaflex.entity.FilaLibre;
 import com.mallaflex.entity.HistoriaAcademica;
 import com.mallaflex.entity.Materia;
@@ -29,6 +30,7 @@ import com.mallaflex.service.EstadosMallaService;
 import com.mallaflex.service.HistoriaService;
 import com.mallaflex.service.NivelacionService;
 import com.mallaflex.service.RutaService;
+import com.mallaflex.repository.MateriaOpcionRepository;
 
 import jakarta.servlet.http.HttpSession;
 
@@ -41,19 +43,22 @@ public class PaginasController {
     private final EstadosMallaService estadosService;
     private final AvanceService avanceService;
     private final RutaService rutaService;
+    private final MateriaOpcionRepository opcionRepo;
 
     public PaginasController(CatalogoConsultaService consulta,
                              HistoriaService historiaService,
                              NivelacionService nivelacionService,
                              EstadosMallaService estadosService,
                              AvanceService avanceService,
-                             RutaService rutaService) {
+                             RutaService rutaService,
+                             MateriaOpcionRepository opcionRepo) {
         this.consulta = consulta;
         this.historiaService = historiaService;
         this.nivelacionService = nivelacionService;
         this.estadosService = estadosService;
         this.avanceService = avanceService;
         this.rutaService = rutaService;
+        this.opcionRepo = opcionRepo;
     }
 
     @GetMapping("/")
@@ -134,11 +139,18 @@ public class PaginasController {
         cargarDatosSesion(model, usuario);
         model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), carreraCodigo));
 
-        // Catálogo para el selector superior (excluye las electivas creadas dinámicamente con prefijo LE-)
+        // Selector superior: solo las materias de la malla de su carrera (con sus opciones),
+        // sin las electivas creadas dinámicamente con prefijo LE-
+        Set<String> codigosCarrera = new HashSet<>();
+        for (MateriaDetalle m : consulta.obtenerMalla(carreraCodigo).semestres().stream()
+                .flatMap(sem -> sem.materias().stream()).toList()) {
+            codigosCarrera.add(m.codigo());
+            opcionRepo.findOpcionesByMateria(m.codigo()).forEach(o -> codigosCarrera.add(o.codigo()));
+        }
         List<Materia> materiasCatalogo = consulta.listarMaterias().stream()
             .filter(m -> m.codigo() != null
                     && !m.codigo().startsWith("LE-")
-                    && !"LIBRE-ELECCION".equalsIgnoreCase(m.codigo()))
+                    && codigosCarrera.contains(m.codigo()))
             .toList();
         model.addAttribute("materias", materiasCatalogo);
 
