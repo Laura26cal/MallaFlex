@@ -54,6 +54,12 @@ public class HistoriaAcademicaRepository {
         return jdbcTemplate.update(sql, nota, estado, usuarioId, materiaCodigo, matricula) > 0;
     }
 
+    // pasar todos los intentos de una materia a otro codigo (ej: al convertirla en libre eleccion)
+    public int cambiarMateria(Long usuarioId, String codigoActual, String codigoNuevo) {
+        String sql = "UPDATE historia_academica SET materia_codigo = ? WHERE usuario_id = ? AND materia_codigo = ?";
+        return jdbcTemplate.update(sql, codigoNuevo, usuarioId, codigoActual);
+    }
+
     // borrar el ultimo intento
     public boolean deleteUltimoIntento(Long usuarioId, String materiaCodigo) {
         String sql = "DELETE FROM historia_academica WHERE id = (SELECT id FROM historia_academica WHERE usuario_id = ? AND materia_codigo = ? ORDER BY numero_matricula DESC LIMIT 1)";

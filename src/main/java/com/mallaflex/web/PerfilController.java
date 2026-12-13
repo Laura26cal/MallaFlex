@@ -17,6 +17,7 @@ import com.mallaflex.entity.Usuario;
 import com.mallaflex.exception.RecursoNoEncontradoException;
 import com.mallaflex.exception.ReglaNegocioException;
 import com.mallaflex.repository.UsuarioRepository;
+import com.mallaflex.service.CambioCarreraService;
 import com.mallaflex.service.CatalogoConsultaService;
 import com.mallaflex.service.NivelacionService;
 import com.mallaflex.service.UsuarioService;
@@ -32,15 +33,18 @@ public class PerfilController {
     private final UsuarioRepository usuarioRepository;
     private final CatalogoConsultaService consulta;
     private final NivelacionService nivelacionService;
+    private final CambioCarreraService cambioCarreraService;
 
     public PerfilController(UsuarioService usuarioService,
                             UsuarioRepository usuarioRepository,
                             CatalogoConsultaService consulta,
-                            NivelacionService nivelacionService) {
+                            NivelacionService nivelacionService,
+                            CambioCarreraService cambioCarreraService) {
         this.usuarioService = usuarioService;
         this.usuarioRepository = usuarioRepository;
         this.consulta = consulta;
         this.nivelacionService = nivelacionService;
+        this.cambioCarreraService = cambioCarreraService;
     }
 
     @GetMapping("/perfil")
@@ -83,9 +87,13 @@ public class PerfilController {
         if (usuario == null) return "redirect:/login";
         try {
             Usuario actualizado = usuarioService.cambiarCarrera(usuario.id(), carrera); // valida
+            int aLibre = cambioCarreraService.convertirALibreEleccion(usuario.id(), actualizado.carreraCodigo());
             usuarioRepository.updateCarrera(usuario.id(), actualizado.carreraCodigo()); // guarda
             session.setAttribute("usuario", actualizado);
-            ra.addFlashAttribute("ok", "Carrera actualizada.");
+            ra.addFlashAttribute("ok", aLibre == 0
+                    ? "Carrera actualizada."
+                    : "Carrera actualizada. " + aLibre + (aLibre == 1 ? " materia que no está" : " materias que no están")
+                        + " en la nueva malla pasaron a libre elección.");
         } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
