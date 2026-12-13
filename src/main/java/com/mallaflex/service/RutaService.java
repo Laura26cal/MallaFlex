@@ -1,7 +1,7 @@
 package com.mallaflex.service;
 
 import com.mallaflex.entity.*;
-import com.mallaflex.repository.LibreEleccionRepository;
+import com.mallaflex.repository.HistoriaAcademicaRepository;
 import com.mallaflex.repository.NivelacionRequeridaRepository;
 import com.mallaflex.repository.ParametroRepository;
 import org.springframework.stereotype.Service;
@@ -16,22 +16,25 @@ public class RutaService {
     private static final int MAX_POR_DEFECTO = 20;
     private static final int TOPE_SEMESTRES = 30;
     private static final int TOPE_CREDITOS = 30;
+    private static final String TIPOLOGIA_LIBRE = "L";
+    /** Las libres que se registran en Historia académica se guardan con este prefijo en el código. */
+    private static final String PREFIJO_LIBRE = "LE-";
 
     private final CatalogoConsultaService catalogo;
     private final EstadosMallaService estadosService;
     private final ParametroRepository parametroRepo;
-    private final LibreEleccionRepository libreRepo;
+    private final HistoriaAcademicaRepository historiaRepo;
     private final NivelacionRequeridaRepository nivelacionRepo;
 
     public RutaService(CatalogoConsultaService catalogo,
                        EstadosMallaService estadosService,
                        ParametroRepository parametroRepo,
-                       LibreEleccionRepository libreRepo,
+                       HistoriaAcademicaRepository historiaRepo,
                        NivelacionRequeridaRepository nivelacionRepo) {
         this.catalogo = catalogo;
         this.estadosService = estadosService;
         this.parametroRepo = parametroRepo;
-        this.libreRepo = libreRepo;
+        this.historiaRepo = historiaRepo;
         this.nivelacionRepo = nivelacionRepo;
     }
 
@@ -186,13 +189,30 @@ public class RutaService {
     // creditos de libre eleccion que todavia le faltan al estudiante
     private int creditosLibrePendientes(MallaCarrera malla, Long usuarioId) {
         Integer exigidos = malla.carrera().creditosLibreEleccion();
-        int cursados = 0;
-        for (LibreEleccion le : libreRepo.findByUsuarioId(usuarioId)) {
-            if ("APROBADA".equals(le.estado()) || "EN_CURSO".equals(le.estado())) {
-                cursados += le.creditos();
-            }
-        }
-        return Math.max(0, (exigidos == null ? 0 : exigidos) - cursados);
+
+        // Las materias L de la malla (Cátedra de inducción) ocupan parte del cupo de libre elección,
+        // ya sea que estén cursadas o que la ruta las vaya a programar
+        int deLaMalla = malla.semestres().stream()
+            .flatMap(s -> s.materias().stream())
+            .filter(m -> TIPOLOGIA_LIBRE.equals(m.tipologia()))
+            .mapToInt(MateriaDetalle::creditos)
+            .sum();
+
+        // Libres registradas en la historia (LE-...): aprobadas o en curso, cada materia una sola vez
+        int registradas = historiaRepo.findByUsuarioId(usuarioId).stream()
+            .filter(h -> h.materiaCodigo() != null && h.materiaCodigo().startsWith(PREFIJO_LIBRE))
+            .filter(h -> "APROBADA".equals(h.estado()) || "EN_CURSO".equals(h.estado()))
+            .map(HistoriaAcademica::materiaCodigo)
+            .distinct()
+            .mapToInt(this::creditosDe)
+            .sum();
+
+        return Math.max(0, (exigidos == null ? 0 : exigidos) - deLaMalla - registradas);
+    }
+
+    private int creditosDe(String codigo) {
+        Integer creditos = catalogo.obtenerMateriaBasica(codigo).creditos();
+        return creditos == null ? 0 : creditos;
     }
 
     // reparte los creditos de libre eleccion en materias de 2 o 3 creditos (ej: 7 -> 3 + 2 + 2)

@@ -21,12 +21,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.mallaflex.entity.Carrera;
-import com.mallaflex.entity.LibreEleccion;
+import com.mallaflex.entity.HistoriaAcademica;
 import com.mallaflex.entity.MallaCarrera;
 import com.mallaflex.entity.MallaSemestre;
+import com.mallaflex.entity.Materia;
 import com.mallaflex.entity.MateriaDetalle;
 import com.mallaflex.entity.RutaSugerida;
-import com.mallaflex.repository.LibreEleccionRepository;
+import com.mallaflex.repository.HistoriaAcademicaRepository;
 import com.mallaflex.repository.NivelacionRequeridaRepository;
 import com.mallaflex.repository.ParametroRepository;
 
@@ -40,7 +41,7 @@ class RutaServiceTest {
     private CatalogoConsultaService catalogo;
     private EstadosMallaService estadosService;
     private ParametroRepository parametroRepo;
-    private LibreEleccionRepository libreRepo;
+    private HistoriaAcademicaRepository historiaRepo;
     private NivelacionRequeridaRepository nivelacionRepo;
     private RutaService rutaService;
 
@@ -53,9 +54,9 @@ class RutaServiceTest {
         catalogo = mock(CatalogoConsultaService.class);
         estadosService = mock(EstadosMallaService.class);
         parametroRepo = mock(ParametroRepository.class);
-        libreRepo = mock(LibreEleccionRepository.class);
+        historiaRepo = mock(HistoriaAcademicaRepository.class);
         nivelacionRepo = mock(NivelacionRequeridaRepository.class);
-        rutaService = new RutaService(catalogo, estadosService, parametroRepo, libreRepo, nivelacionRepo);
+        rutaService = new RutaService(catalogo, estadosService, parametroRepo, historiaRepo, nivelacionRepo);
         creditos(10, 21);   // los valores de la tabla parametro
     }
 
@@ -92,6 +93,16 @@ class RutaServiceTest {
 
     private MateriaDetalle requiereMallaCompleta(String codigo, int creditos, String... prerrequisitos) {
         return new MateriaDetalle(codigo, codigo, creditos, "B", 10, true, List.of(prerrequisitos), List.of());
+    }
+
+    // una libre registrada en la historia, con sus creditos en el catalogo
+    private HistoriaAcademica libre(String codigo, int creditos, String estado) {
+        when(catalogo.obtenerMateriaBasica(codigo)).thenReturn(new Materia(codigo, codigo, creditos));
+        return new HistoriaAcademica(null, USUARIO, codigo, 1, null, estado);
+    }
+
+    private void historial(HistoriaAcademica... registros) {
+        when(historiaRepo.findByUsuarioId(USUARIO)).thenReturn(List.of(registros));
     }
 
     private RutaSugerida ruta() {
@@ -313,16 +324,36 @@ class RutaServiceTest {
     void libreEleccionCursadaSeDescuenta() {
         libreExigidos = 12;
         malla(materia("A", 3));
-        when(libreRepo.findByUsuarioId(USUARIO)).thenReturn(List.of(
-            new LibreEleccion(1L, USUARIO, "Arte", 6, 1, 4.0, "APROBADA"),
-            new LibreEleccion(2L, USUARIO, "Musica", 3, 1, null, "EN_CURSO"),
-            new LibreEleccion(3L, USUARIO, "Teatro", 5, 1, 1.0, "PERDIDA")));
+        historial(libre("LE-ARTE", 6, "APROBADA"),
+                  libre("LE-MUSICA", 3, "EN_CURSO"),
+                  libre("LE-TEATRO", 5, "PERDIDA"));
 
         RutaSugerida ruta = ruta();
 
         // faltan 3 creditos: el semestre queda en 3 + 3
         assertThat(ruta.semestres().get(0).creditos()).isEqualTo(6);
         assertThat(creditosDeLibreEleccion(ruta)).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("Una libre perdida y luego aprobada se cuenta una sola vez")
+    void libreRepetidaSeCuentaUnaVez() {
+        libreExigidos = 12;
+        malla(materia("A", 3));
+        historial(libre("LE-ARTE", 3, "PERDIDA"),
+                  libre("LE-ARTE", 3, "APROBADA"));
+
+        assertThat(creditosDeLibreEleccion(ruta())).isEqualTo(9);
+    }
+
+    @Test
+    @DisplayName("Una materia L de la malla ocupa parte del cupo de libre eleccion")
+    void libreDeLaMallaOcupaCupo() {
+        libreExigidos = 12;
+        malla(new MateriaDetalle("CAT", "Catedra", 2, "L", 1, false, List.of(), List.of()));
+
+        // 2 de la catedra + 10 de libre eleccion = 12
+        assertThat(creditosDeLibreEleccion(ruta())).isEqualTo(10);
     }
 
     @Test
@@ -746,7 +777,7 @@ class RutaServiceTest {
 
         verify(catalogo, times(1)).obtenerMalla(CARRERA);
         verify(estadosService, times(1)).estadosMalla(USUARIO, CARRERA);
-        verify(libreRepo, times(1)).findByUsuarioId(USUARIO);
+        verify(historiaRepo, times(1)).findByUsuarioId(USUARIO);
         verify(nivelacionRepo, times(1)).findMateriasByUsuarioIdAndEstado(USUARIO, "PENDIENTE");
     }
 }
