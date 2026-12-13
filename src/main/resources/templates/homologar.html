@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MallaFlex - Cambiar de carrera</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="layout">
+        <aside th:replace="~{fragments :: sidebar('perfil')}"></aside>
+
+        <main class="contenido">
+
+            <header class="top">
+                <div>
+                    <h2 class="titulo">Cambiar de carrera</h2>
+                    <p class="sub" th:text="'Nueva carrera: ' + ${carreraNueva.nombre}">Nueva carrera</p>
+                </div>
+                <div class="user">
+                    <div th:replace="~{fragments :: perfil}"></div>
+                </div>
+            </header>
+
+            <form th:action="@{/perfil/carrera}" method="post" id="form-homologar"
+                  th:attr="data-cupo=${propuesta.cupo}">
+                <input type="hidden" name="carrera" th:value="${carreraNueva.codigo}">
+
+                <!-- Sin materias para homologar -->
+                <div class="card bloque" th:if="${propuesta.candidatas.isEmpty()}">
+                    <h3>Homologación</h3>
+                    <p class="nota">Ninguna de tus materias aprobadas queda por fuera de la nueva malla, así que no hay nada para homologar como libre elección.</p>
+                </div>
+
+                <!-- Materias para homologar -->
+                <details class="card bloque" open th:unless="${propuesta.candidatas.isEmpty()}">
+                    <summary><strong>Materias que no están en la nueva malla</strong>
+                        (<span th:text="${propuesta.candidatas.size()}">3</span>)</summary>
+
+                    <p class="nota">
+                        Elige cuáles homologas como libre elección. En la nueva carrera caben
+                        <strong th:text="${propuesta.cupo} + ' créditos'">10 créditos</strong> de libre elección.
+                        Las que no selecciones se quedan en tu historia académica, pero no cuentan en el PAPA ni en el avance.
+                    </p>
+
+                    <div class="acciones-form">
+                        <button type="button" id="btn-primeras">Seleccionar las primeras hasta llenar el cupo</button>
+                        <button type="button" id="btn-limpiar" class="cancelar">Quitar selección</button>
+                    </div>
+                    <p class="nota">Créditos seleccionados: <strong><span id="usados">0</span> / <span th:text="${propuesta.cupo}">10</span></strong></p>
+
+                    <div class="card tabla">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th></th>
+                                    <th>Asignatura</th>
+                                    <th>Créditos</th>
+                                    <th>Matrícula</th>
+                                    <th>Nota</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="c : ${propuesta.candidatas}">
+                                    <td>
+                                        <input type="checkbox" name="homologar" class="homologar-casilla"
+                                               th:value="${c.codigo}" th:id="${'h-' + c.codigo}"
+                                               th:attr="data-creditos=${c.creditos},aria-label=${'Homologar ' + c.nombre}">
+                                    </td>
+                                    <td><label th:for="${'h-' + c.codigo}" th:text="${c.nombre + ' (' + c.codigo + ')'}">Materia</label></td>
+                                    <td th:text="${c.creditos}">3</td>
+                                    <td th:text="${c.matricula}">1</td>
+                                    <td th:text="${c.nota != null ? #numbers.formatDecimal(c.nota, 1, 1, 'POINT') : 'AP'}">4.0</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+
+                <div class="acciones-form">
+                    <button type="submit">Confirmar cambio de carrera</button>
+                    <a th:href="@{/perfil}">Cancelar</a>
+                </div>
+            </form>
+
+        </main>
+    </div>
+
+    <script th:src="@{/js/homologar.js}"></script>
+</body>
+</html>

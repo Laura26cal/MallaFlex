@@ -80,20 +80,40 @@ public class PerfilController {
         return "perfil";
     }
 
+    // Paso intermedio: antes de cambiar, el estudiante elige qué materias homologa como libre elección
+    @GetMapping("/perfil/carrera/homologar")
+    public String homologar(@RequestParam String carrera,
+                            HttpSession session, Model model, RedirectAttributes ra) {
+        Usuario usuario = (Usuario) session.getAttribute("usuario");
+        if (usuario == null) return "redirect:/login";
+        try {
+            Usuario destino = usuarioService.cambiarCarrera(usuario.id(), carrera);   // solo valida, no guarda
+            model.addAttribute("usuario", usuario);
+            model.addAttribute("esAdmin", false);
+            model.addAttribute("carreraNueva", consulta.obtenerCarrera(destino.carreraCodigo()));
+            model.addAttribute("propuesta", cambioCarreraService.proponer(usuario.id(), destino.carreraCodigo()));
+            return "homologar";
+        } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+            return "redirect:/perfil";
+        }
+    }
+
     @PostMapping("/perfil/carrera")
     public String cambiarCarrera(@RequestParam String carrera,
+                                 @RequestParam(required = false) List<String> homologar,
                                  HttpSession session, RedirectAttributes ra) {
         Usuario usuario = (Usuario) session.getAttribute("usuario");
         if (usuario == null) return "redirect:/login";
         try {
             Usuario actualizado = usuarioService.cambiarCarrera(usuario.id(), carrera); // valida
-            int aLibre = cambioCarreraService.convertirALibreEleccion(usuario.id(), actualizado.carreraCodigo());
+            int homologadas = cambioCarreraService.homologar(usuario.id(), actualizado.carreraCodigo(), homologar);
             usuarioRepository.updateCarrera(usuario.id(), actualizado.carreraCodigo()); // guarda
             session.setAttribute("usuario", actualizado);
-            ra.addFlashAttribute("ok", aLibre == 0
+            ra.addFlashAttribute("ok", homologadas == 0
                     ? "Carrera actualizada."
-                    : "Carrera actualizada. " + aLibre + (aLibre == 1 ? " materia que no está" : " materias que no están")
-                        + " en la nueva malla pasaron a libre elección.");
+                    : "Carrera actualizada. " + homologadas + (homologadas == 1 ? " materia homologada" : " materias homologadas")
+                        + " como libre elección.");
         } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }

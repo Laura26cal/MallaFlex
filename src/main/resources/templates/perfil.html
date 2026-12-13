@@ -45,8 +45,7 @@
                 <h3>Carrera</h3>
                 <p class="nota">Carrera actual: <strong th:text="${carreraActual}">Ingeniería de Sistemas y Computación</strong></p>
 
-                <form th:action="@{/perfil/carrera}" method="post" class="form-admin"
-                    onsubmit="return confirm('¿Seguro que quieres cambiar de carrera? Tu ruta y tu avance se calcularán con la malla de la nueva carrera.');">
+                <form th:action="@{/perfil/carrera/homologar}" method="get" class="form-admin">
                     <div class="fila-campos">
                         <div class="campo">
                             <label for="carrera">Cambiar a</label>
@@ -62,10 +61,11 @@
                     <p class="nota">
                         Solo puedes cambiar de carrera si no tienes materias en curso.
                         Tu historia no se borra: las materias que también estén en la nueva malla
-                        se contarán como aprobadas, y las que no estén pasarán a libre elección.
+                        se contarán como aprobadas, y en el siguiente paso podrás elegir cuáles de las demás
+                        homologas como libre elección.
                     </p>
                     <div class="acciones-form">
-                        <button type="submit">Cambiar carrera</button>
+                        <button type="submit">Continuar</button>
                     </div>
                 </form>
             </div>
