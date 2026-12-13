@@ -1147,3 +1147,44 @@ body:has(.auth) {
     min-width: 240px;
     flex-shrink: 0;
 }
+
+/* Acciones al pie de la tarjeta (confirmar / cancelar) */
+.acciones-final {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
+}
+.btn-confirmar,
+form button.btn-confirmar {
+    background: #c8334f;
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+}
+.btn-confirmar:hover,
+form button.btn-confirmar:hover { background: #a82a42; }
+.btn-cancelar {
+    display: inline-flex;
+    align-items: center;
+    background: #eeeeee;
+    color: #444;
+    text-decoration: none;
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: bold;
+}
+.btn-cancelar:hover { background: #dcdcdc; }
+
+@media (max-width: 600px) {
+    .acciones-final { flex-direction: column-reverse; align-items: stretch; }
+    .acciones-final .btn-cancelar { justify-content: center; }
+}

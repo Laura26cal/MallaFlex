@@ -30,6 +30,10 @@
                 <div class="card bloque" th:if="${propuesta.candidatas.isEmpty()}">
                     <h3>Homologación</h3>
                     <p class="nota">Ninguna de tus materias aprobadas queda por fuera de la nueva malla, así que no hay nada para homologar como libre elección.</p>
+                    <div class="acciones-final">
+                        <a th:href="@{/perfil}" class="btn-cancelar">Cancelar</a>
+                        <button type="submit" class="btn-confirmar">Confirmar cambio de carrera</button>
+                    </div>
                 </div>
 
                 <!-- Materias para homologar -->
@@ -75,12 +79,12 @@
                             </tbody>
                         </table>
                     </div>
-                </details>
 
-                <div class="acciones-form">
-                    <button type="submit">Confirmar cambio de carrera</button>
-                    <a th:href="@{/perfil}">Cancelar</a>
-                </div>
+                    <div class="acciones-final">
+                        <a th:href="@{/perfil}" class="btn-cancelar">Cancelar</a>
+                        <button type="submit" class="btn-confirmar">Confirmar cambio de carrera</button>
+                    </div>
+                </details>
             </form>
 
         </main>
