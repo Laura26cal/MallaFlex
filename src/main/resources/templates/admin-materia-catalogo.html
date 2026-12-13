@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MallaFlex - Materia</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments :: sidebar('materias')}"></aside>
+
+    <main class="contenido">
+        <header class="top">
+            <div>
+                <h2 class="titulo" th:text="${nueva} ? 'Nueva materia' : 'Editar materia'">Materia</h2>
+                
+            </div>
+            <div class="user">
+                <div th:replace="~{fragments :: perfil}"></div>
+            </div>
+        </header>
+
+        <a class="volver" th:href="@{/admin/materias}">← Volver a las materias</a>
+
+        <div class="alerta ok" th:if="${ok}" th:text="${ok}">Hecho</div>
+        <div class="alerta error" th:if="${error}" th:text="${error}">Error</div>
+
+        <div class="card bloque-form">
+            <form class="form-admin" method="post"
+                  th:action="${nueva} ? @{/admin/materias} : @{/admin/materias/{m}(m=${codigoMateria})}">
+
+                <div class="fila-campos">
+                    <div class="campo">
+                        <label>Código</label>
+                        <input type="text" name="codigo" th:value="${codigoMateria}" th:readonly="${!nueva}" required>
+                    </div>
+                    <div class="campo ancho">
+                        <label>Nombre</label>
+                        <input type="text" name="nombre" th:value="${nombre}" required>
+                    </div>
+                    <div class="campo">
+                        <label>Créditos</label>
+                        <input type="number" name="creditos" min="1" th:value="${creditos}" required>
+                    </div>
+                </div>
+
+                <!-- Solo al crear: agregarla a una malla -->
+                <th:block th:if="${nueva}">
+                    <div class="fila-campos">
+                        <div class="campo ancho">
+                            <label>Agregar a la malla (opcional)</label>
+                            <select name="malla">
+                                <option value="">No agregar a ninguna malla</option>
+                                <option th:each="c : ${carreras}" th:value="${c.codigo}" th:text="${c.nombre}">Carrera</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="fila-campos">
+                        <div class="campo">
+                            <label>Semestre en esa malla</label>
+                            <input type="number" name="semestre" min="1">
+                        </div>
+                        <div class="campo">
+                            <label>Tipología en esa malla</label>
+                            <select name="tipologia">
+                                <option value="">Sin tipología</option>
+                                <option value="B">Fundamentación obligatoria</option>
+                                <option value="C">Disciplinar obligatoria</option>
+                                <option value="L">Libre elección</option>
+                                <option value="P">Nivelación</option>
+                            </select>
+                        </div>
+                        <div class="campo">
+                            <label>&nbsp;</label>
+                            <label class="check">
+                                <input type="checkbox" name="requiereMallaCompleta" value="true">
+                                Requiere tener la malla completa
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="campo selector" data-campo="prerrequisitos">
+                        <label>Prerrequisitos</label>
+                        <input type="text" class="selector-entrada" list="lista-materias" autocomplete="off"
+                               placeholder="Busca por código o nombre y elige de la lista">
+                        <div class="chips"></div>
+                    </div>
+
+                    <div class="campo selector" data-campo="correquisitos">
+                        <label>Correquisitos</label>
+                        <input type="text" class="selector-entrada" list="lista-materias" autocomplete="off"
+                               placeholder="Busca por código o nombre y elige de la lista">
+                        <div class="chips"></div>
+                    </div>
+
+                    <p class="nota">Semestre, tipología y requisitos solo se usan si eliges una malla.</p>
+                </th:block>
+
+                <!-- Opciones -->
+                <div class="campo selector" data-campo="opciones">
+                    <label>Opciones (equivalencias)</label>
+                    <input type="text" class="selector-entrada" list="lista-materias" autocomplete="off"
+                           placeholder="Busca por código o nombre y elige de la lista">
+                    <div class="chips">
+                        <span class="chip" th:each="cod : ${opciones}">
+                            <span th:text="${cod + ' · ' + nombres[cod]}">código · nombre</span>
+                            <input type="hidden" name="opciones" th:value="${cod}">
+                            <button type="button" class="chip-x" aria-label="Quitar">×</button>
+                        </span>
+                    </div>
+                </div>
+
+
+                <div class="acciones-form">
+                    <a class="btn claro" th:href="@{/admin/materias}">Cancelar</a>
+                    <button type="submit" th:text="${nueva} ? 'Crear materia' : 'Guardar cambios'">Guardar</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Solo al editar: en qué mallas está -->
+        <div class="card bloque-form" th:unless="${nueva}">
+            <h3>En las mallas</h3>
+            <p class="nota" th:if="${#lists.isEmpty(mallasDeMateria)}">
+                Esta materia todavía no está en ninguna malla. Agrégala desde la página de la malla.
+            </p>
+            <table class="tabla-admin" th:unless="${#lists.isEmpty(mallasDeMateria)}">
+                <thead>
+                    <tr><th>Malla</th><th>Acciones</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="c : ${mallasDeMateria}">
+                        <td th:text="${c.nombre}">Ingeniería</td>
+                        <td>
+                            <div class="acciones">
+                                <a class="btn claro"
+                                   th:href="@{/admin/mallas/{c}/materias/{m}(c=${c.codigo}, m=${codigoMateria})}">Editar semestre, tipología y requisitos</a>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <datalist id="lista-materias">
+            <option th:each="m : ${materias}"
+                    th:unless="${m.codigo == codigoMateria}"
+                    th:value="${m.codigo + ' · ' + m.nombre}"
+                    th:attr="data-codigo=${m.codigo}"></option>
+        </datalist>
+    </main>
+</div>
+<script th:src="@{/js/admin.js}"></script>
+</body>
+</html>

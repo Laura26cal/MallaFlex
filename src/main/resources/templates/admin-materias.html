@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MallaFlex - Materias</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments :: sidebar('materias')}"></aside>
+
+    <main class="contenido">
+        <header class="top">
+            <div>
+                <h2 class="titulo">Materias</h2>
+                <p class="sub">Catálogo general de materias: crea, edita o elimina.</p>
+            </div>
+            <div class="user">
+                <div th:replace="~{fragments :: perfil}"></div>
+            </div>
+        </header>
+
+        <div class="alerta ok" th:if="${ok}" th:text="${ok}">Hecho</div>
+        <div class="alerta error" th:if="${error}" th:text="${error}">Error</div>
+
+        <div class="card barra-herramientas">
+            <form class="buscador" method="get" th:action="@{/admin/materias}">
+                <input type="search" name="q" th:value="${q}" placeholder="Buscar materia por código o nombre">
+                <select name="malla">
+                    <option value="">Todas las mallas</option>
+                    <option value="ninguna" th:selected="${mallaSel == 'ninguna'}">Sin malla</option>
+                    <option th:each="c : ${carreras}" th:value="${c.codigo}" th:text="${c.nombre}"
+                            th:selected="${c.codigo == mallaSel}">Carrera</option>
+                </select>
+                <button type="submit">Buscar</button>
+            </form>
+            <a class="btn" th:href="@{/admin/materias/nueva}">+ Nueva materia</a>
+        </div>
+
+        <div class="card tabla">
+            <table class="tabla-admin">
+                <thead>
+                    <tr>
+                        <th>Código</th><th>Nombre</th><th>Créditos</th><th>En las mallas</th><th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="m : ${materias}">
+                        <td th:text="${m.codigo}">2015734</td>
+                        <td th:text="${m.nombre}">Programación de computadores</td>
+                        <td th:text="${m.creditos}">3</td>
+                        <td th:text="${mallasPorMateria[m.codigo] != null ? #strings.listJoin(mallasPorMateria[m.codigo], ', ') : '—'}">2A74</td>
+                        <td>
+                            <div class="acciones">
+                                <a class="icono" title="Editar materia" aria-label="Editar materia"
+                                   th:href="@{/admin/materias/{m}(m=${m.codigo})}"><img th:src="@{/img/editar.png}" alt="" class="icono-img"></a>
+                                <form th:action="@{/admin/materias/{m}/eliminar(m=${m.codigo})}" method="post"
+                                      onsubmit="return confirm('¿Eliminar esta materia del catálogo? No se podrá si está en alguna malla, es prerrequisito de otra o algún estudiante la tiene en su historia.');">
+                                    <button type="submit" class="icono peligro"
+                                            title="Eliminar materia" aria-label="Eliminar materia"><img th:src="@{/img/borrar.png}" alt="" class="icono-img"></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(materias)}">
+                        <td colspan="5">No hay materias que coincidan.</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p class="nota" th:if="${totalFiltradas > #lists.size(materias)}"
+               th:text="'Mostrando ' + ${#lists.size(materias)} + ' de ' + ${totalFiltradas} + ' materias. Usa el buscador para acotar.'">Mostrando 200 de 400</p>
+        </div>
+    </main>
+</div>
+</body>
+</html>

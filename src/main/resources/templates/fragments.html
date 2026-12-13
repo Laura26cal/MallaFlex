@@ -4,9 +4,9 @@
     <aside class="sidebar" th:fragment="sidebar(activo)">
         <h1>Malla<span>Flex</span></h1>
 
-        <!-- Menú del administrador -->
         <nav th:if="${esAdmin}">
-            <a th:href="@{/admin/mallas}" th:classappend="${activo == 'mallas'} ? 'activo'">Mallas y materias</a>
+            <a th:href="@{/admin/mallas}" th:classappend="${activo == 'mallas'} ? 'activo'">Mallas</a>
+            <a th:href="@{/admin/materias}" th:classappend="${activo == 'materias'} ? 'activo'">Materias</a>
             <a th:href="@{/admin/estadisticas}" th:classappend="${activo == 'estadisticas'} ? 'activo'">Estadísticas</a>
         </nav>
 

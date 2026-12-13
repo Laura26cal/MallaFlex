@@ -31,9 +31,8 @@ import com.mallaflex.entity.MallaSemestre;
 import com.mallaflex.entity.MateriaDetalle;
 import com.mallaflex.entity.RutaSugerida;
 
-// Prueba de integracion con las mallas reales (migraciones V1 a V11) y una base SQLite aparte.
-// No cuenta para la cobertura de pruebas unitarias. Se ejecuta aparte:
-//   .\mvnw.cmd test "-Dtest=RutaMallaRealIT"
+// Test de integracion con mallas reales (SQLite V1-V11). No suma a JaCoCo.
+// Correr con: .\mvnw.cmd test "-Dtest=RutaMallaRealIT"
 @SpringBootTest(properties = "spring.datasource.url=jdbc:sqlite:target/ruta-real.db?foreign_keys=true")
 class RutaMallaRealIT {
 
