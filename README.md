@@ -23,7 +23,6 @@ Proyecto de Ingeniería de Software I, UNAL 2026-II.
 ```bash
 git clone https://github.com/Laura26cal/MallaFlex.git
 cd MallaFlex
-./mvnw spring-boot:run
 ```
 
 En Windows: `.\mvnw.cmd spring-boot:run`
