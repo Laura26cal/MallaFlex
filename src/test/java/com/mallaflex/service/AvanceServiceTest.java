@@ -1,29 +1,29 @@
 package com.mallaflex.service;
 
-import com.mallaflex.entity.Carrera;
-import com.mallaflex.entity.HistoriaAcademica;
-import com.mallaflex.entity.LibreEleccion;
-import com.mallaflex.entity.MallaCarrera;
-import com.mallaflex.entity.MallaSemestre;
-import com.mallaflex.entity.MateriaDetalle;
-import com.mallaflex.entity.ResumenAcademico;
-import com.mallaflex.entity.ResumenTipologia;
-import com.mallaflex.entity.RutaSugerida;
-import com.mallaflex.repository.HistoriaAcademicaRepository;
-import com.mallaflex.repository.LibreEleccionRepository;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.mallaflex.entity.Carrera;
+import com.mallaflex.entity.HistoriaAcademica;
+import com.mallaflex.entity.MallaCarrera;
+import com.mallaflex.entity.MallaSemestre;
+import com.mallaflex.entity.Materia;
+import com.mallaflex.entity.MateriaDetalle;
+import com.mallaflex.entity.ResumenAcademico;
+import com.mallaflex.entity.ResumenTipologia;
+import com.mallaflex.entity.RutaSugerida;
+import com.mallaflex.repository.HistoriaAcademicaRepository;
 
 class AvanceServiceTest {
 
@@ -33,14 +33,12 @@ class AvanceServiceTest {
     private CatalogoConsultaService catalogo;
     private EstadosMallaService estadosService;
     private HistoriaAcademicaRepository historiaRepo;
-    private LibreEleccionRepository libreRepo;
     private RutaService rutaService;
     private AvanceService service;
 
     // estado simulado del estudiante para cada escenario
     private final Map<String, String> estados = new HashMap<>();
     private final List<HistoriaAcademica> historial = new ArrayList<>();
-    private final List<LibreEleccion> libres = new ArrayList<>();
     private int creditosTotalesCarrera = 20;
     private Integer creditosLibreMax = 4;
 
@@ -49,13 +47,11 @@ class AvanceServiceTest {
         catalogo = mock(CatalogoConsultaService.class);
         estadosService = mock(EstadosMallaService.class);
         historiaRepo = mock(HistoriaAcademicaRepository.class);
-        libreRepo = mock(LibreEleccionRepository.class);
         rutaService = mock(RutaService.class);
 
-        service = new AvanceService(catalogo, estadosService, historiaRepo, libreRepo, rutaService);
+        service = new AvanceService(catalogo, estadosService, historiaRepo, rutaService);
 
         when(historiaRepo.findByUsuarioId(USUARIO)).thenReturn(historial);
-        when(libreRepo.findByUsuarioId(USUARIO)).thenReturn(libres);
         when(rutaService.calcularRuta(USUARIO, CARRERA))
             .thenReturn(new RutaSugerida(List.of(), null, List.of()));
     }
@@ -73,6 +69,15 @@ class AvanceServiceTest {
         when(estadosService.estadosMalla(USUARIO, CARRERA)).thenReturn(estados);
     }
 
+    /**
+     * Las libres de elección se registran en la historia académica con código "LE-...".
+     * Sus créditos se consultan al catálogo con obtenerMateriaBasica.
+     */
+    private void libre(String codigo, String nombre, Integer creditos, Double nota, String estado) {
+        historial.add(new HistoriaAcademica((long) (historial.size() + 1), USUARIO, codigo, 1, nota, estado));
+        when(catalogo.obtenerMateriaBasica(codigo)).thenReturn(new Materia(codigo, nombre, creditos));
+    }
+
     @Test
     @DisplayName("obtenerResumen calcula conteos, tope de libre elección, progreso, PAPA y tipologías")
     void obtenerResumenCompletoConLibreEleccion() {
@@ -88,14 +93,14 @@ class AvanceServiceTest {
         // 2016696 queda sin estado -> PENDIENTE
 
         // 6 créditos aprobados en libre elección, pero el tope de la carrera es 4
-        libres.add(new LibreEleccion(1L, USUARIO, "Deporte", 3, 1, 4.5, "APROBADA"));
-        libres.add(new LibreEleccion(2L, USUARIO, "Música", 3, 1, 4.0, "APROBADA"));
-        libres.add(new LibreEleccion(3L, USUARIO, "Teatro", 2, 1, null, "EN_CURSO"));
-        libres.add(new LibreEleccion(4L, USUARIO, "Pintura", 2, 1, 2.0, "PERDIDA"));
+        libre("LE-1", "Deporte", 3, 4.5, "APROBADA");
+        libre("LE-2", "Música", 3, 4.0, "APROBADA");
+        libre("LE-3", "Teatro", 2, null, "EN_CURSO");
+        libre("LE-4", "Pintura", 2, 2.0, "PERDIDA");
 
         // (4*4.0 + 3*2.0 + 3*4.5 + 3*4.0 + 2*2.0) / 15 = 51.5 / 15
-        historial.add(new HistoriaAcademica(1L, USUARIO, "1000004", 1, 4.0, "APROBADA"));
-        historial.add(new HistoriaAcademica(2L, USUARIO, "2016375", 1, 2.0, "PERDIDA"));
+        historial.add(new HistoriaAcademica(10L, USUARIO, "1000004", 1, 4.0, "APROBADA"));
+        historial.add(new HistoriaAcademica(11L, USUARIO, "2016375", 1, 2.0, "PERDIDA"));
 
         when(rutaService.calcularRuta(USUARIO, CARRERA)).thenReturn(
             new RutaSugerida(List.of(new MallaSemestre(1, 12, List.of())), 3, List.of())
@@ -111,18 +116,21 @@ class AvanceServiceTest {
         assertEquals(40.0, res.porcentajeProgreso());  // 8 / 20 * 100
         assertEquals(3, res.semestreEstimadoGraduacion());
 
+        // El resumen por tipología va en CRÉDITOS: (tipología, total, aprobados, pendientes, cursando)
         assertEquals(3, res.porTipologia().size());
-        assertEquals(new ResumenTipologia("B", 1, 1, 0, 0), res.porTipologia().get(0));
-        assertEquals(new ResumenTipologia("C", 3, 0, 2, 1), res.porTipologia().get(1));
-        assertEquals(new ResumenTipologia("L", 3, 2, 0, 1), res.porTipologia().get(2));
+        assertEquals(new ResumenTipologia("B", 4, 4, 0, 0), res.porTipologia().get(0));
+        assertEquals(new ResumenTipologia("C", 9, 0, 6, 3), res.porTipologia().get(1));
+        // Libre: total = max(tope 4, 6 aprobados + 2 cursando) = 8
+        assertEquals(new ResumenTipologia("L", 8, 6, 0, 2), res.porTipologia().get(2));
     }
 
     @Test
     @DisplayName("obtenerResumen excluye nivelación de conteos y tipologías pero la incluye en PAPA")
     void obtenerResumenExcluyeNivelacionDeAvancePeroNoDePapa() {
+        creditosLibreMax = 0; // sin tope de libre elección: no aparece la fila "L"
         malla(
             materia("1000001", "Matemáticas Básicas", 4, "P"),
-            materia("1000002", "Lectoescritura", 4, "Nivelación (p)"),
+            materia("1000002", "Lectoescritura", 4, "P"),
             materia("1000004", "Cálculo", 4, "B")
         );
         estados.put("1000001", "APROBADA");
@@ -140,10 +148,10 @@ class AvanceServiceTest {
         assertEquals(4, res.creditosAprobados());
         assertEquals(4.0, res.papa(), 1e-6);           // (4*5.0 + 4*3.0) / 8
         assertEquals(1, res.porTipologia().size());
-        assertEquals(new ResumenTipologia("B", 1, 1, 0, 0), res.porTipologia().get(0));
+        assertEquals(new ResumenTipologia("B", 4, 4, 0, 0), res.porTipologia().get(0));
     }
 
-        @Test
+    @Test
     @DisplayName("obtenerResumen maneja creditosLibreEleccion null, tipología null y progreso limitado al 100%")
     void obtenerResumenTopeCeroTipologiaNullYProgresoMaximo() {
         creditosTotalesCarrera = 4;
@@ -151,21 +159,24 @@ class AvanceServiceTest {
         malla(materia("1000004", "Cátedra Especial", 6, null));
         estados.put("1000004", "APROBADA");
 
-        libres.add(new LibreEleccion(1L, USUARIO, "Deporte", 3, 1, 4.5, "APROBADA"));
+        libre("LE-1", "Deporte", 3, 4.5, "APROBADA");
 
         ResumenAcademico res = service.obtenerResumen(USUARIO, CARRERA);
 
         assertEquals(6, res.creditosAprobados());      // 6 malla + 0 tope libre
         assertEquals(100.0, res.porcentajeProgreso()); // 6/4 = 150%, topado a 100.0
+
+        // Las tipologías salen ordenadas por nombre: "L" antes que "SIN_TIPOLOGIA"
         assertEquals(2, res.porTipologia().size());
-        assertEquals(new ResumenTipologia("SIN_TIPOLOGIA", 1, 1, 0, 0), res.porTipologia().get(0));
-        assertEquals(new ResumenTipologia("L", 1, 1, 0, 0), res.porTipologia().get(1));
+        assertEquals(new ResumenTipologia("L", 3, 3, 0, 0), res.porTipologia().get(0));
+        assertEquals(new ResumenTipologia("SIN_TIPOLOGIA", 6, 6, 0, 0), res.porTipologia().get(1));
     }
 
     @Test
     @DisplayName("obtenerResumen devuelve progreso 0.0 cuando creditosTotales es 0 y PAPA null sin notas válidas")
     void obtenerResumenCreditosCeroYSinNotasValidas() {
         creditosTotalesCarrera = 0;
+        creditosLibreMax = 0;       // sin tope: no aparece la fila "L"
         malla(
             materia("1000004", "Cálculo", 4, "B"),
             materia("1000005", "Taller sin créditos", 0, "B")
@@ -176,31 +187,34 @@ class AvanceServiceTest {
         historial.add(new HistoriaAcademica(2L, USUARIO, "9999999", 1, 5.0, "APROBADA"));
         historial.add(new HistoriaAcademica(3L, USUARIO, "1000005", 1, 5.0, "APROBADA"));
 
-        // libres ignoradas en calcularPapa: nota null, créditos null, créditos 0
-        libres.add(new LibreEleccion(1L, USUARIO, "Club", 2, 1, null, "OTRO_ESTADO"));
-        libres.add(new LibreEleccion(2L, USUARIO, "Danza", null, 1, 5.0, "OTRO_ESTADO"));
-        libres.add(new LibreEleccion(3L, USUARIO, "Coro", 0, 1, 5.0, "OTRO_ESTADO"));
+        // libres ignoradas en calcularPapa: créditos null y créditos 0 (cuentan como materia, pero con 0 créditos)
+        libre("LE-1", "Danza", null, 5.0, "APROBADA");
+        libre("LE-2", "Coro", 0, 5.0, "EN_CURSO");
 
         ResumenAcademico res = service.obtenerResumen(USUARIO, CARRERA);
 
         assertNull(res.papa());
         assertEquals(0.0, res.porcentajeProgreso());
         assertNull(res.semestreEstimadoGraduacion());
-        // no hay libres aprobadas ni en curso -> no aparece tipología L
+        assertEquals(0, res.creditosAprobados());
+        assertEquals(1, res.materiasAprobadas());      // LE-1 (0 créditos)
+        assertEquals(1, res.materiasCursando());       // LE-2 (0 créditos)
+        // sin créditos de libre elección ni tope -> no aparece tipología L
         assertEquals(1, res.porTipologia().size());
-        assertEquals(new ResumenTipologia("B", 2, 0, 2, 0), res.porTipologia().get(0));
+        assertEquals(new ResumenTipologia("B", 4, 0, 4, 0), res.porTipologia().get(0));
     }
 
     @Test
     @DisplayName("obtenerResumen incluye tipología L cuando solo hay libre elección en curso")
     void obtenerResumenLibreEleccionSoloEnCurso() {
         malla(materia("1000004", "Cálculo", 4, "B"));
-        libres.add(new LibreEleccion(1L, USUARIO, "Ajedrez", 3, 1, null, "EN_CURSO"));
+        libre("LE-1", "Ajedrez", 3, null, "EN_CURSO");
 
         ResumenAcademico res = service.obtenerResumen(USUARIO, CARRERA);
 
         assertEquals(2, res.porTipologia().size());
-        assertEquals(new ResumenTipologia("B", 1, 0, 1, 0), res.porTipologia().get(0));
-        assertEquals(new ResumenTipologia("L", 1, 0, 0, 1), res.porTipologia().get(1));
+        assertEquals(new ResumenTipologia("B", 4, 0, 4, 0), res.porTipologia().get(0));
+        // Libre: total = max(tope 4, 3 cursando) = 4 -> 3 cursando, 1 pendiente
+        assertEquals(new ResumenTipologia("L", 4, 0, 1, 3), res.porTipologia().get(1));
     }
 }
