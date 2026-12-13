@@ -81,12 +81,10 @@
                 No tienes materias pendientes en esta carrera.
             </div>
 
-
-            <p class="nota" th:unless="${#lists.isEmpty(ruta.semestres)}">Los semestres se cuentan desde ahora: «+2» es dentro de dos semestres.</p>
-
             <div class="semestres" th:unless="${#lists.isEmpty(ruta.semestres)}">
-                <div class="semestre" th:each="s : ${ruta.semestres}">
-                    <h3 th:text="${s.semestre == 1} ? 'Próximo semestre' : 'Semestre +' + ${s.semestre}">Próximo semestre</h3>
+                <div class="semestre" th:each="s, it : ${ruta.semestres}">
+                    <h3 th:text="${periodos[it.index]}">2027-I</h3>
+                    <p class="semestre-creditos" th:if="${it.first}">Próximo semestre</p>
                     <p class="semestre-creditos" th:text="${s.creditos} + ' créditos'">15 créditos</p>
 
                     <div class="materia pendiente" th:each="m : ${s.materias}">

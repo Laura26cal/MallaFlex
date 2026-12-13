@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MallaFlex - Configuración</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div class="layout">
+        <aside th:replace="~{fragments :: sidebar('perfil')}"></aside>
+
+        <main class="contenido">
+
+            <header class="top">
+                <div>
+                    <h2 class="titulo">Configuración</h2>
+                    <p class="sub">Tu información y tu carrera.</p>
+                </div>
+                <div class="user">
+                    <div th:replace="~{fragments :: perfil}"></div>
+                </div>
+            </header>
+
+            <div class="alerta ok" th:if="${ok}" th:text="${ok}">Hecho</div>
+            <div class="alerta error" th:if="${error}" th:text="${error}">Error</div>
+
+            <!-- DATOS DE LA CUENTA -->
+            <div class="card bloque">
+                <h3>Mi cuenta</h3>
+                <div class="fila-campos">
+                    <div class="campo">
+                        <label>Nombre</label>
+                        <input type="text" th:value="${usuario.nombre}" readonly>
+                    </div>
+                    <div class="campo">
+                        <label>Correo</label>
+                        <input type="email" th:value="${usuario.correo}" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CARRERA (solo estudiantes) -->
+            <div class="card bloque" th:unless="${esAdmin}">
+                <h3>Carrera</h3>
+                <p class="nota">Carrera actual: <strong th:text="${carreraActual}">Ingeniería de Sistemas y Computación</strong></p>
+
+                <form th:action="@{/perfil/carrera}" method="post" class="form-admin"
+                    onsubmit="return confirm('¿Seguro que quieres cambiar de carrera? Tu ruta y tu avance se calcularán con la malla de la nueva carrera.');">
+                    <div class="fila-campos">
+                        <div class="campo">
+                            <label for="carrera">Cambiar a</label>
+                            <select id="carrera" name="carrera" required>
+                                <option value="" disabled selected>Elige la nueva carrera</option>
+                                <option th:each="c : ${carreras}"
+                                        th:unless="${c.codigo == carreraCodigoActual}"
+                                        th:value="${c.codigo}"
+                                        th:text="${c.nombre}">Carrera</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="nota">
+                        Solo puedes cambiar de carrera si no tienes materias en curso.
+                        Tu historia no se borra: las materias que también estén en la nueva malla
+                        se contarán como aprobadas, y las demás no sumarán a tu progreso.
+                    </p>
+                    <div class="acciones-form">
+                        <button type="submit">Cambiar carrera</button>
+                    </div>
+                </form>
+            </div>
+
+        </main>
+    </div>
+</body>
+</html>

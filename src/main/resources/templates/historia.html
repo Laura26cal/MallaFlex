@@ -139,36 +139,45 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr th:each="f : ${filas}">
+                            <tr th:each="f : ${filas}" th:with="fid=${'ed-' + f.codigo + '-' + f.matricula}">
                                 <td>
                                     <span th:text="${f.nombre + ' (' + #strings.replace(f.codigo, 'LE-', '') + ')'}">Materia</span>
-                                    <span class="etiqueta encurso" th:if="${#lists.contains(nivelacionesUsuario.![materiaCodigo], f.codigo)}">Nivelación</span>
+                                    <span class="etiqueta encurso" th:if="${codigosNivelacion.contains(f.codigo)}">Nivelación</span>
                                     <span class="etiqueta aprobada" th:if="${#strings.startsWith(f.codigo, 'LE-')}">Libre elección</span>
                                 </td>
                                 <td th:text="${f.creditos}">3</td>
                                 <td th:text="${f.matricula}">1</td>
-                                <td class="nota" th:text="${f.nota != null ? f.nota : (f.estado == 'APROBADA' ? 'AP' : (f.estado == 'PERDIDA' ? 'NP' : '—'))}">3.5</td>
-                                <td>
-                                    <span class="etiqueta"
-                                          th:classappend="${f.estado == 'APROBADA' ? 'aprobada' : (f.estado == 'PERDIDA' ? 'reprobada' : 'encurso')}"
-                                          th:text="${f.estado == 'APROBADA' ? 'Aprobada' : (f.estado == 'PERDIDA' ? 'Reprobada' : 'En curso')}">Aprobada</span>
+
+                                <!-- NOTA -->
+                                <td class="nota">
+                                    <input th:if="${f.ultimo}" class="mini" type="number" name="nota" step="0.1" min="0" max="5"
+                                        th:value="${f.nota}" th:attr="form=${fid}" placeholder="Nota" aria-label="Nota">
+                                    <span th:unless="${f.ultimo}"
+                                        th:text="${f.nota != null ? f.nota : (f.estado == 'APROBADA' ? 'AP' : (f.estado == 'PERDIDA' ? 'NP' : '—'))}">3.5</span>
                                 </td>
+
+                                <!-- ESTADO -->
+                                <td>
+                                    <select th:if="${f.ultimo}" class="mini" name="estado" th:attr="form=${fid}" aria-label="Estado">
+                                        <option value="EN_CURSO" th:selected="${f.estado == 'EN_CURSO'}">En curso</option>
+                                        <option value="AP" th:selected="${f.estado == 'APROBADA'}">Aprobada</option>
+                                        <option value="NP" th:selected="${f.estado == 'PERDIDA'}">Reprobada</option>
+                                    </select>
+                                    <span th:unless="${f.ultimo}" class="etiqueta"
+                                        th:classappend="${f.estado == 'APROBADA' ? 'aprobada' : (f.estado == 'PERDIDA' ? 'reprobada' : 'encurso')}"
+                                        th:text="${f.estado == 'APROBADA' ? 'Aprobada' : (f.estado == 'PERDIDA' ? 'Reprobada' : 'En curso')}">Aprobada</span>
+                                </td>
+
+                                <!-- ACCIONES -->
                                 <td>
                                     <div class="acciones" th:if="${f.ultimo}">
-                                        <form method="post" th:action="@{/historia/editar}" class="form-historia">
+                                        <form method="post" th:action="@{/historia/editar}" th:id="${fid}">
                                             <input type="hidden" name="materiaCodigo" th:value="${f.codigo}">
                                             <input type="hidden" name="matricula" th:value="${f.matricula}">
-                                            <input class="mini" type="number" name="nota" step="0.1" min="0" max="5"
-                                                   th:value="${f.nota}" placeholder="Nota" aria-label="Nota">
-                                            <select class="mini" name="estado" aria-label="Estado">
-                                                <option value="EN_CURSO" th:selected="${f.nota == null and f.estado == 'EN_CURSO'}">En curso</option>
-                                                <option value="AP" th:selected="${f.nota == null and f.estado == 'APROBADA'}">AP</option>
-                                                <option value="NP" th:selected="${f.nota == null and f.estado == 'PERDIDA'}">NP</option>
-                                            </select>
                                             <button type="submit" class="icono" title="Guardar cambios" aria-label="Guardar cambios"><img th:src="@{/img/guardar-el-archivo.png}" alt="" class="icono-img"></button>
                                         </form>
                                         <form method="post" th:action="@{/historia/eliminar}"
-                                              onsubmit="return confirm('¿Eliminar este registro de la historia?');">
+                                            onsubmit="return confirm('¿Eliminar este registro de la historia?');">
                                             <input type="hidden" name="materiaCodigo" th:value="${f.codigo}">
                                             <button type="submit" class="icono peligro" title="Eliminar" aria-label="Eliminar"><img th:src="@{/img/borrar.png}" alt="" class="icono-img"></button>
                                         </form>
@@ -257,6 +266,16 @@
                 tbody.appendChild(tr);
             });
         })();
+    </script>
+    <script>
+        document.querySelectorAll('.tabla.historia tbody tr').forEach(tr => {
+            const nota = tr.querySelector('input[name="nota"]');
+            const estado = tr.querySelector('select[name="estado"]');
+            if (!nota || !estado) return;
+            const sincronizar = () => { estado.disabled = nota.value.trim() !== ''; };
+            nota.addEventListener('input', sincronizar);
+            sincronizar();
+        });
     </script>
 </body>
 </html>

@@ -39,7 +39,7 @@
 
                 <div class="card">
                     <p>Créditos de la malla</p>
-                    <h2 th:text="${malla.creditosMalla}">165</h2>
+                    <h2 th:text="${malla.carrera.creditosTotales}">165</h2>
                 </div>
 
                 <div class="card">
@@ -90,6 +90,33 @@
                             <td class="verde" th:text="${t.aprobadas}">5</td>
                             <td th:text="${t.pendientes}">31</td>
                             <td th:text="${t.cursando > 0 ? t.cursando : '—'}">—</td>
+                        </tr>
+
+                        <!-- Total de la carrera -->
+                        <tr class="fila-total" th:with="cur=${#aggregates.sum(resumen.porTipologia.![cursando])}">
+                            <td>Total</td>
+                            <td th:text="${#aggregates.sum(resumen.porTipologia.![total])}">165</td>
+                            <td class="verde" th:text="${#aggregates.sum(resumen.porTipologia.![aprobadas])}">59</td>
+                            <td th:text="${#aggregates.sum(resumen.porTipologia.![pendientes])}">106</td>
+                            <td th:text="${cur > 0 ? cur : '—'}">—</td>
+                        </tr>
+
+                        <!-- Nivelación -->
+                        <tr th:if="${nivTotal > 0}">
+                            <td>Nivelación</td>
+                            <td th:text="${nivTotal}">16</td>
+                            <td class="verde" th:text="${nivAprobados}">16</td>
+                            <td th:text="${nivTotal - nivAprobados - nivCursando}">0</td>
+                            <td th:text="${nivCursando > 0 ? nivCursando : '—'}">—</td>
+                        </tr>
+
+                        <!-- Total del estudiante -->
+                        <tr class="fila-total" th:if="${nivTotal > 0}" th:with="cur=${#aggregates.sum(resumen.porTipologia.![cursando]) + nivCursando}">
+                            <td>Total estudiante</td>
+                            <td th:text="${#aggregates.sum(resumen.porTipologia.![total]) + nivTotal}">181</td>
+                            <td class="verde" th:text="${#aggregates.sum(resumen.porTipologia.![aprobadas]) + nivAprobados}">75</td>
+                            <td th:text="${#aggregates.sum(resumen.porTipologia.![pendientes]) + nivTotal - nivAprobados - nivCursando}">106</td>
+                            <td th:text="${cur > 0 ? cur : '—'}">—</td>
                         </tr>
                     </tbody>
                 </table>

@@ -35,6 +35,7 @@
                     <span class="rol" th:text="${esAdmin} ? 'Administrador' : 'Estudiante'">Estudiante</span>
                     <span th:if="${usuario.carreraCodigo != null}" th:text="'Carrera: ' + ${usuario.carreraCodigo}">Carrera: 2A74</span>
                 </div>
+                <a th:href="@{/perfil}" class="enlace-menu">Configuración</a>
                 <form th:action="@{/logout}" method="post">
                     <button type="submit">Cerrar sesión</button>
                 </form>

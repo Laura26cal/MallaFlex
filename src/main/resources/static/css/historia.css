@@ -122,3 +122,45 @@ dialog::backdrop {
     font-weight: bold;
     border-bottom: 2px solid #ddd;
 }
+
+/* Columnas numéricas centradas bajo su encabezado */
+.card.tabla.historia th,
+.card.tabla.historia td {
+    vertical-align: middle;
+}
+
+.card.tabla.historia th:nth-child(n+2):nth-child(-n+5),
+.card.tabla.historia td:nth-child(n+2):nth-child(-n+5) {
+    text-align: center;
+}
+
+
+
+/* Columnas 2 a 6 centradas bajo su encabezado */
+.card.tabla.historia th,
+.card.tabla.historia td {
+    vertical-align: middle;
+}
+
+.card.tabla.historia th:nth-child(n+2),
+.card.tabla.historia td:nth-child(n+2) {
+    text-align: center;
+}
+
+.card.tabla.historia td input.mini {
+    width: 90px;
+}
+
+.card.tabla.historia td select.mini {
+    width: 130px;
+}
+
+.historia .acciones,
+.historia .acciones form {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0;
+}

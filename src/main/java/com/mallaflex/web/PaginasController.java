@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.time.LocalDate;
+import java.util.ArrayList;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -61,12 +63,31 @@ public class PaginasController {
 
         String codigo = resolverCarrera(usuario);
         cargarDatosSesion(model, usuario);
-        model.addAttribute("malla", consulta.obtenerMalla(codigo));
-        model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
-        model.addAttribute("estados", estadosService.estadosMalla(usuario.id(), codigo));
-        model.addAttribute("nivelaciones", nivelacionService.listarRequeridas(usuario.id()).stream()
+        var malla = consulta.obtenerMalla(codigo);
+        Map<String, String> estados = estadosService.estadosMalla(usuario.id(), codigo);
+        List<String> nivRequeridas = nivelacionService.listarRequeridas(usuario.id()).stream()
                 .map(n -> n.materiaCodigo())
-                .toList());
+                .toList();
+
+        // Nivelación del estudiante (en créditos): las asignadas + las que ya están en su historia
+        int nivTotal = 0, nivAprobados = 0, nivCursando = 0;
+        for (MateriaDetalle m : malla.semestres().stream().flatMap(s -> s.materias().stream()).toList()) {
+            if (!"P".equals(m.tipologia())) continue;
+            String e = estados.get(m.codigo());
+            boolean enHistoria = "APROBADA".equals(e) || "EN_CURSO".equals(e) || "PERDIDA".equals(e);
+            if (!nivRequeridas.contains(m.codigo()) && !enHistoria) continue;
+            nivTotal += m.creditos();
+            if ("APROBADA".equals(e)) nivAprobados += m.creditos();
+            else if ("EN_CURSO".equals(e)) nivCursando += m.creditos();
+        }
+
+        model.addAttribute("malla", malla);
+        model.addAttribute("resumen", avanceService.obtenerResumen(usuario.id(), codigo));
+        model.addAttribute("estados", estados);
+        model.addAttribute("nivelaciones", nivRequeridas);
+        model.addAttribute("nivTotal", nivTotal);
+        model.addAttribute("nivAprobados", nivAprobados);
+        model.addAttribute("nivCursando", nivCursando);
         return "index";
     }
 
@@ -127,6 +148,16 @@ public class PaginasController {
 
         // Nivelaciones asignadas por el ADMIN (solo lectura para el estudiante)
         model.addAttribute("nivelacionesUsuario", nivelacionService.listarRequeridas(usuario.id()));
+        
+        Set<String> codigosNivelacion = consulta.obtenerMalla(carreraCodigo).semestres().stream()
+            .flatMap(s -> s.materias().stream())
+            .filter(m -> "P".equals(m.tipologia()))
+            .map(MateriaDetalle::codigo)
+            .collect(Collectors.toCollection(HashSet::new));
+        nivelacionService.listarRequeridas(usuario.id())
+            .forEach(n -> codigosNivelacion.add(n.materiaCodigo()));
+        model.addAttribute("codigosNivelacion", codigosNivelacion);
+
 
         return "historia";
     }
@@ -151,6 +182,8 @@ public class PaginasController {
         } catch (ReglaNegocioException | RecursoNoEncontradoException e) {
             flash.addFlashAttribute("error", e.getMessage());
         }
+
+        
         return "redirect:/historia";
     }
 
@@ -246,6 +279,7 @@ public class PaginasController {
         model.addAttribute("filtroMax", maximo != null ? maximo : rutaService.creditosMaximosPorDefecto());
         model.addAttribute("aplazar", aplazadas);
         model.addAttribute("proximas", proximas);
+        model.addAttribute("periodos", periodos(ruta.semestres().size()));
         return "ruta";
     }
 
@@ -267,5 +301,22 @@ public class PaginasController {
             return usuario.carreraCodigo();
         }
         return consulta.listarCarreras().get(0).codigo();
+    }
+    
+    private List<String> periodos(int cantidad) {
+        LocalDate hoy = LocalDate.now();
+        int anio = hoy.getYear();
+        int periodo = hoy.getMonthValue() <= 6 ? 1 : 2;   // período actual
+        List<String> resultado = new ArrayList<>();
+        for (int i = 0; i < cantidad; i++) {
+            if (periodo == 1) {
+                periodo = 2;
+            } else {
+                periodo = 1;
+                anio++;
+            }
+            resultado.add(anio + "-" + (periodo == 1 ? "I" : "II"));
+        }
+        return resultado;
     }
 }
