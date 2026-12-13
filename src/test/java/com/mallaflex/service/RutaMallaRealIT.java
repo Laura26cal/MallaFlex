@@ -60,10 +60,10 @@ class RutaMallaRealIT {
         return codigos;
     }
 
-    private Map<String, List<String>> prerrequisitosDeLaBase() {
+    private Map<String, List<String>> prerrequisitosDeLaBase(String carrera) {
         Map<String, List<String>> prerrequisitos = new HashMap<>();
-        for (String[] fila : jdbc.query("SELECT materia_codigo, requisito_codigo FROM prerrequisito",
-                (rs, i) -> new String[] {rs.getString(1), rs.getString(2)})) {
+        for (String[] fila : jdbc.query("SELECT materia_codigo, requisito_codigo FROM prerrequisito WHERE carrera_codigo = ?",
+                (rs, i) -> new String[] {rs.getString(1), rs.getString(2)}, carrera)) {
             prerrequisitos.computeIfAbsent(fila[0], k -> new ArrayList<>()).add(fila[1]);
         }
         return prerrequisitos;
@@ -99,7 +99,7 @@ class RutaMallaRealIT {
                 todas.put(m.codigo(), m);
             }
         }
-        Map<String, List<String>> prerrequisitos = prerrequisitosDeLaBase();
+        Map<String, List<String>> prerrequisitos = prerrequisitosDeLaBase(carrera);
 
         // la nivelacion (tipologia P) que no le toca al estudiante cuenta como cumplida
         Set<String> anteriores = new HashSet<>(yaCumplidas);
@@ -177,8 +177,14 @@ class RutaMallaRealIT {
                     }
                 }
             }
+            // las materias L de la malla (Catedra) ya ocupan parte del cupo
+            MallaCarrera malla = catalogo.obtenerMalla(carrera);
+            int libreDeLaMalla = malla.semestres().stream()
+                .flatMap(s -> s.materias().stream())
+                .filter(m -> "L".equals(m.tipologia()))
+                .mapToInt(MateriaDetalle::creditos).sum();
             assertThat(libre).as("%s libre eleccion", carrera)
-                .isEqualTo(catalogo.obtenerMalla(carrera).carrera().creditosLibreEleccion());
+                .isEqualTo(malla.carrera().creditosLibreEleccion() - libreDeLaMalla);
 
             validarRuta(carrera, ruta, Set.of());
         }
